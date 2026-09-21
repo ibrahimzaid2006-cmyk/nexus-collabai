@@ -1,0 +1,131 @@
+import { Request, Response } from "express";
+import { z } from "zod";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { ApiError } from "../../utils/ApiError";
+import { Chat, Message, Workspace } from "../../models";
+import { assertChatOwnership, assertWorkspaceAccess } from "../../middleware/workspaceAccess";
+import { sendMessageAndGenerateReply } from "./chat.service";
+import { getIO } from "../../sockets";
+import { aiRateLimiter } from "../../middleware/rateLimiter";
+
+export const createChatSchema = z.object({
+  body: z.object({
+    workspaceId: z.string().min(1),
+    title: z.string().max(120).optional(),
+    model: z.string().optional(),
+  }),
+});
+
+export const updateChatSchema = z.object({
+  body: z.object({
+    title: z.string().min(1).max(120).optional(),
+    isPinned: z.boolean().optional(),
+    model: z.string().min(1).max(60).optional(),
+  }),
+});
+
+export const createMessageSchema = z.object({
+  body: z.object({
+    content: z.string().min(1).max(8000),
+    branchId: z.string().nullable().optional(),
+    attachments: z
+      .array(
+        z.object({
+          url: z.string().url(),
+          publicId: z.string(),
+          mimeType: z.string(),
+          size: z.number(),
+        })
+      )
+      .optional(),
+  }),
+});
+
+export const createChat = asyncHandler(async (req: Request, res: Response) => {
+  const { workspaceId, title, model } = req.body as { workspaceId: string; title?: string; model?: string };
+  await assertWorkspaceAccess(workspaceId, req.userId as string);
+
+  const chat = await Chat.create({ workspaceId, createdBy: req.userId, title: title ?? "New chat", model });
+  res.status(201).json({ chat });
+});
+
+export const listChats = asyncHandler(async (req: Request, res: Response) => {
+  const { workspaceId, search, pinned } = req.query as { workspaceId?: string; search?: string; pinned?: string };
+  if (!workspaceId) throw ApiError.badRequest("workspaceId query param is required");
+  await assertWorkspaceAccess(workspaceId, req.userId as string);
+
+  const filter: Record<string, unknown> = { workspaceId };
+  if (search) filter.title = { $regex: search, $options: "i" };
+  if (pinned === "true") filter.isPinned = true;
+
+  const workspace = await Workspace.findById(workspaceId);
+  if (workspace?.type === "collaborative") {
+    filter.createdBy = req.userId;
+  }
+
+  const chats = await Chat.find(filter).sort({ isPinned: -1, updatedAt: -1 });
+  res.json({ chats });
+});
+
+export const getChat = asyncHandler(async (req: Request, res: Response) => {
+  const { chat } = await assertChatOwnership(req.params.chatId, req.userId as string);
+  res.json({ chat });
+});
+
+export const updateChat = asyncHandler(async (req: Request, res: Response) => {
+  await assertChatOwnership(req.params.chatId, req.userId as string);
+  const chat = await Chat.findByIdAndUpdate(req.params.chatId, { $set: req.body }, { new: true });
+  if (!chat) throw ApiError.notFound("Chat not found");
+  res.json({ chat });
+});
+
+export const deleteChat = asyncHandler(async (req: Request, res: Response) => {
+  await assertChatOwnership(req.params.chatId, req.userId as string);
+  await Chat.findByIdAndDelete(req.params.chatId);
+  await Message.deleteMany({ chatId: req.params.chatId });
+  res.status(204).send();
+});
+
+export const listMessages = asyncHandler(async (req: Request, res: Response) => {
+  await assertChatOwnership(req.params.chatId, req.userId as string);
+  const { branchId } = req.query as { branchId?: string };
+
+  const filter: Record<string, unknown> = { chatId: req.params.chatId };
+  filter.branchId = branchId ?? null;
+
+  const messages = await Message.find(filter).sort({ createdAt: 1 });
+  res.json({ messages });
+});
+
+export const createMessage = asyncHandler(async (req: Request, res: Response) => {
+  const { chat } = await assertChatOwnership(req.params.chatId, req.userId as string);
+  const { content, branchId, attachments, model } = req.body as {
+    content: string;
+    branchId?: string | null;
+    attachments?: { url: string; publicId: string; mimeType: string; size: number }[];
+    model?: string;
+  };
+
+  const selectedModel = model || chat.model;
+  if (model && model !== chat.model) {
+    await Chat.findByIdAndUpdate(req.params.chatId, { model });
+  }
+
+  const result = await sendMessageAndGenerateReply({
+    chatId: req.params.chatId,
+    branchId: branchId ?? null,
+    senderId: req.userId as string,
+    content,
+    attachments,
+    model: selectedModel,
+  });
+
+  // Collaborative workspaces get the same message broadcast to the room
+  // that Socket.IO clients use, so REST-originated sends stay in sync.
+  getIO().to(`chat:${req.params.chatId}`).emit("message:new", { message: result.userMessage });
+  getIO().to(`chat:${req.params.chatId}`).emit("message:new", { message: result.assistantMessage });
+
+  res.status(201).json(result);
+});
+
+export { aiRateLimiter };

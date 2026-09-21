@@ -1,0 +1,128 @@
+export interface UserPreferences {
+  theme: "dark" | "light" | "system";
+  notifications: { email: boolean; inApp: boolean };
+  language: string;
+  defaultModel: string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  profileImage?: string;
+  bio?: string;
+  preferences?: UserPreferences;
+}
+
+export type WorkspaceType = "personal" | "collaborative";
+export type WorkspaceRole = "owner" | "admin" | "member";
+
+export interface Workspace {
+  _id: string;
+  name: string;
+  ownerId: string;
+  type: WorkspaceType;
+  description?: string;
+  myRole?: WorkspaceRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceMember {
+  _id: string;
+  workspaceId: string;
+  userId: User | string;
+  role: WorkspaceRole;
+  joinedAt: string;
+}
+
+export interface Chat {
+  _id: string;
+  workspaceId: string;
+  createdBy: string;
+  title: string;
+  model: string;
+  isPinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MessageRole = "user" | "assistant" | "system";
+
+export interface MessageAttachment {
+  url: string;
+  publicId: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface AIMetadata {
+  provider?: string;
+  model?: string;
+  tokensUsed?: number;
+  latency?: number;
+}
+
+export interface Message {
+  _id: string;
+  chatId: string;
+  branchId: string | null;
+  senderId: string | null;
+  role: MessageRole;
+  content: string;
+  attachments: MessageAttachment[];
+  aiMetadata?: AIMetadata;
+  createdAt: string;
+}
+
+export type BranchVisibility = "private" | "shared";
+
+export interface Branch {
+  _id: string;
+  chatId: string;
+  parentBranchId: string | null;
+  forkMessageId: string;
+  createdBy: string;
+  name: string;
+  visibility: BranchVisibility;
+  createdAt: string;
+}
+
+export interface BranchNode {
+  branch: Branch;
+  children: BranchNode[];
+}
+
+export interface Invitation {
+  _id: string;
+  workspaceId: string | { _id: string; name: string; type: WorkspaceType };
+  invitedBy: string;
+  email: string;
+  role: WorkspaceRole;
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+  type?: "email" | "link";
+  maxUses?: number;
+  usedCount?: number;
+}
+
+export interface SharedFile {
+  _id?: string;
+  url: string;
+  publicId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+export interface WorkspaceContext {
+  _id: string;
+  workspaceId: string;
+  instructions: string;
+  knowledgeBase: string;
+  sharedFiles: SharedFile[];
+  updatedAt: string;
+}

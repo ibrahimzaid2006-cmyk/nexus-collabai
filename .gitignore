@@ -1,0 +1,149 @@
+# ==========================================
+# Dependencies
+# ==========================================
+node_modules/
+**/node_modules/
+.pnp
+.pnp.js
+
+# ==========================================
+# Environment variables / Secrets
+# ==========================================
+# Root environment files
+.env
+.env.*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Subdirectory environment files
+**/.env
+**/.env.*
+**/.env.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+
+# Explicit client and server environment files
+client/.env
+client/.env.*
+client/.env.local
+server/.env
+server/.env.*
+server/.env.local
+
+# Allow example files to be committed
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+!client/.env.example
+!client/.env.*.example
+!server/.env.example
+!server/.env.*.example
+
+# Credentials, keys, and certificates
+*.pem
+*.key
+*.cert
+*.crt
+*.pfx
+*.p12
+
+# ==========================================
+# Build output
+# ==========================================
+dist/
+**/dist/
+build/
+**/build/
+out/
+**/out/
+
+# ==========================================
+# Logs
+# ==========================================
+*.log
+**/*.log
+logs/
+**/logs/
+npm-debug.log*
+**/npm-debug.log*
+yarn-debug.log*
+**/yarn-debug.log*
+yarn-error.log*
+**/yarn-error.log*
+pnpm-debug.log*
+**/pnpm-debug.log*
+lerna-debug.log*
+**/lerna-debug.log*
+
+# ==========================================
+# Caches & Test output
+# ==========================================
+.cache/
+**/.cache/
+.vite/
+**/.vite/
+.parcel-cache/
+**/.parcel-cache/
+.eslintcache
+**/.eslintcache
+.stylelintcache
+*.tsbuildinfo
+**/*.tsbuildinfo
+coverage/
+**/coverage/
+.nyc_output/
+**/.nyc_output/
+test-results/
+playwright-report/
+
+# ==========================================
+# IDE / Editor configuration
+# ==========================================
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+
+# ==========================================
+# Operating System files
+# ==========================================
+.DS_Store
+**/.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+**/Thumbs.db
+desktop.ini
+**/desktop.ini
+
+# ==========================================
+# Temporary files
+# ==========================================
+*.tmp
+**/*.tmp
+*.temp
+**/*.temp
+*.bak
+**/*.bak
+
+# ==========================================
+# Uploads / Runtime generated files
+# ==========================================
+uploads/
+**/uploads/
+tmp/
+**/tmp/
+temp/
+**/temp/

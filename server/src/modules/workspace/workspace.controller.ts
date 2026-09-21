@@ -1,0 +1,51 @@
+import { Request, Response } from "express";
+import { z } from "zod";
+import { asyncHandler } from "../../utils/asyncHandler";
+import { ApiError } from "../../utils/ApiError";
+import { Workspace, WorkspaceMember, WorkspaceContext } from "../../models";
+import { assertWorkspaceAccess } from "../../middleware/workspaceAccess";
+import { listWorkspacesForUser } from "./workspace.service";
+
+export const createWorkspaceSchema = z.object({
+  body: z.object({ name: z.string().min(1).max(80) }),
+});
+
+export const updateWorkspaceSchema = z.object({
+  body: z.object({ name: z.string().min(1).max(80) }),
+});
+
+export const createWorkspace = asyncHandler(async (req: Request, res: Response) => {
+  const { name } = req.body as { name: string };
+  const workspace = await Workspace.create({ name, ownerId: req.userId, type: "collaborative" });
+  await WorkspaceMember.create({ workspaceId: workspace._id, userId: req.userId, role: "owner" });
+  await WorkspaceContext.create({ workspaceId: workspace._id });
+  res.status(201).json({ workspace });
+});
+
+export const listWorkspaces = asyncHandler(async (req: Request, res: Response) => {
+  const workspaces = await listWorkspacesForUser(req.userId as string);
+  res.json({ workspaces });
+});
+
+export const getWorkspace = asyncHandler(async (req: Request, res: Response) => {
+  const membership = await assertWorkspaceAccess(req.params.workspaceId, req.userId as string);
+  const workspace = await Workspace.findById(req.params.workspaceId);
+  if (!workspace) throw ApiError.notFound("Workspace not found");
+  res.json({ workspace, myRole: membership.role });
+});
+
+export const updateWorkspace = asyncHandler(async (req: Request, res: Response) => {
+  await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "admin");
+  const { name } = req.body as { name: string };
+  const workspace = await Workspace.findByIdAndUpdate(req.params.workspaceId, { $set: { name } }, { new: true });
+  if (!workspace) throw ApiError.notFound("Workspace not found");
+  res.json({ workspace });
+});
+
+export const deleteWorkspace = asyncHandler(async (req: Request, res: Response) => {
+  await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "owner");
+  await Workspace.findByIdAndDelete(req.params.workspaceId);
+  await WorkspaceMember.deleteMany({ workspaceId: req.params.workspaceId });
+  await WorkspaceContext.deleteOne({ workspaceId: req.params.workspaceId });
+  res.status(204).send();
+});
