@@ -264,3 +264,79 @@ export const runCodeHandler = asyncHandler(async (req: Request, res: Response) =
     });
   }
 });
+
+/** Download proxy handler for reliable cross-origin image downloads */
+export const downloadProxyHandler = asyncHandler(async (req: Request, res: Response) => {
+  const imageUrl = req.query.url as string;
+  const requestedFilename = (req.query.filename as string) || "nexus-generated-image";
+
+  if (!imageUrl) {
+    throw ApiError.badRequest("Image URL is required");
+  }
+
+  // Sanitize filename
+  let cleanFilename = requestedFilename.replace(/[^a-zA-Z0-9_\-\.]/g, "_").slice(0, 100);
+
+  // If it's a data URI
+  if (imageUrl.startsWith("data:image/")) {
+    const matches = imageUrl.match(/^data:image\/([a-zA-Z0-9\+\-]+);base64,(.+)$/);
+    if (!matches) {
+      throw ApiError.badRequest("Invalid data URI format");
+    }
+    const ext = matches[1].replace("+xml", "");
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, "base64");
+
+    if (!cleanFilename.includes(".")) {
+      cleanFilename = `${cleanFilename}.${ext}`;
+    }
+
+    res.setHeader("Content-Disposition", `attachment; filename="${cleanFilename}"`);
+    res.setHeader("Content-Type", `image/${ext}`);
+    res.setHeader("Content-Length", buffer.length);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(buffer);
+    return;
+  }
+
+  // Validate URL protocol
+  try {
+    const parsed = new URL(imageUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw ApiError.badRequest("Invalid URL protocol");
+    }
+  } catch {
+    throw ApiError.badRequest("Invalid image URL");
+  }
+
+  try {
+    const fetchRes = await fetch(imageUrl);
+    if (!fetchRes.ok) {
+      throw ApiError.badRequest(`Failed to download image from source (${fetchRes.status})`);
+    }
+
+    const contentType = fetchRes.headers.get("content-type") || "image/png";
+    const arrayBuffer = await fetchRes.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    let ext = "png";
+    if (contentType.includes("jpeg") || contentType.includes("jpg")) ext = "jpg";
+    else if (contentType.includes("webp")) ext = "webp";
+    else if (contentType.includes("gif")) ext = "gif";
+    else if (contentType.includes("svg")) ext = "svg";
+
+    if (!cleanFilename.includes(".")) {
+      cleanFilename = `${cleanFilename}.${ext}`;
+    }
+
+    res.setHeader("Content-Disposition", `attachment; filename="${cleanFilename}"`);
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Length", buffer.length);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(buffer);
+  } catch (err: any) {
+    if (err instanceof ApiError) throw err;
+    throw ApiError.internal(`Failed to download image: ${err?.message || "Unknown error"}`);
+  }
+});
+

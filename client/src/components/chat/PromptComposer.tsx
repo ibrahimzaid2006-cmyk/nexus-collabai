@@ -4,6 +4,13 @@ import { useImageUpload, usePromptEnhancer } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
 
+function combineText(base: string, speech: string): string {
+  if (!base || !base.trim()) return speech;
+  if (!speech || !speech.trim()) return base;
+  const separator = /\s$/.test(base) ? "" : " ";
+  return base + separator + speech;
+}
+
 export function PromptComposer({
   onSend,
   onType,
@@ -16,74 +23,142 @@ export function PromptComposer({
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [refinedPreview, setRefinedPreview] = useState<string | null>(null);
+  const [refineError, setRefineError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
+  const currentRefineRequestRef = useRef<number>(0);
+
+  const textRef = useRef(text);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+
   const recognitionRef = useRef<any>(null);
+  const isStartingRef = useRef(false);
+  const isListeningRef = useRef(false);
+  const baseTextRef = useRef("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const upload = useImageUpload();
   const enhance = usePromptEnhancer();
 
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("voice") === "true") {
-      startListening();
-    }
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
+  const stopListening = (abort = false) => {
+    isStartingRef.current = false;
+    isListeningRef.current = false;
+    setIsListening(false);
+
+    if (recognitionRef.current) {
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        if (abort) {
+          rec.abort();
+        } else {
+          rec.stop();
+        }
+      } catch {
+        // Ignore error if already stopped
       }
-    };
-  }, []);
+    }
+  };
 
   const startListening = () => {
+    if (isStartingRef.current || isListeningRef.current) {
+      return;
+    }
+
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Speech recognition is not supported by your browser. Please use Google Chrome or Microsoft Edge.");
       return;
     }
 
+    stopListening(true);
+
+    isStartingRef.current = true;
+    baseTextRef.current = textRef.current;
+
     try {
       const recognition = new SpeechRecognition();
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = "en-US";
 
       recognition.onstart = () => {
+        isStartingRef.current = false;
+        isListeningRef.current = true;
         setIsListening(true);
       };
 
       recognition.onresult = (event: any) => {
-        let transcript = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
+        const finalParts: string[] = [];
+        const interimParts: string[] = [];
+
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const transcriptText = result[0]?.transcript?.trim();
+          if (!transcriptText) continue;
+
+          if (result.isFinal) {
+            finalParts.push(transcriptText);
+          } else {
+            interimParts.push(transcriptText);
+          }
         }
-        if (transcript) {
-          setText((prev) => (prev ? prev + " " + transcript : transcript));
+
+        const currentSpeech = [...finalParts, ...interimParts].join(" ");
+        if (currentSpeech) {
+          const newText = combineText(baseTextRef.current, currentSpeech);
+          setText(newText);
+          onType?.();
+
+          if (textareaRef.current) {
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+          }
         }
       };
 
       recognition.onerror = (event: any) => {
-        console.warn("Speech recognition error:", event.error);
-        setIsListening(false);
+        if (event.error !== "no-speech" && event.error !== "aborted") {
+          console.warn("Speech recognition error:", event.error);
+          if (event.error === "not-allowed") {
+            alert("Microphone permission was denied. Please allow microphone access in your browser settings.");
+          }
+        }
+        stopListening(true);
       };
 
       recognition.onend = () => {
-        setIsListening(false);
+        stopListening(true);
       };
 
       recognitionRef.current = recognition;
       recognition.start();
     } catch (err) {
       console.warn("Failed to start speech recognition", err);
-      setIsListening(false);
+      stopListening(true);
     }
   };
 
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("voice") === "true") {
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, "", cleanUrl);
+      startListening();
+    }
+    return () => {
+      stopListening(true);
+    };
+  }, []);
+
   const toggleListening = () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-      setIsListening(false);
+    if (isListening || isListeningRef.current || isStartingRef.current) {
+      stopListening();
     } else {
       startListening();
     }
@@ -93,12 +168,12 @@ export function PromptComposer({
     e.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || sending) return;
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
+    if (isListeningRef.current || recognitionRef.current) {
+      stopListening(true);
     }
     onSend(trimmed, attachments);
     setText("");
+    baseTextRef.current = "";
     setAttachments([]);
     setRefinedPreview(null);
   };
@@ -112,15 +187,41 @@ export function PromptComposer({
   };
 
   const handleRefine = async () => {
-    if (!text.trim()) return;
-    const enhanced = await enhance.mutateAsync(text.trim());
-    setRefinedPreview(enhanced);
+    if (!text.trim() || enhance.isPending) return;
+    const currentPrompt = text.trim();
+    const requestId = ++currentRefineRequestRef.current;
+    setRefineError(null);
+
+    try {
+      const enhanced = await enhance.mutateAsync(currentPrompt);
+      if (requestId !== currentRefineRequestRef.current) return;
+
+      if (enhanced && enhanced.trim()) {
+        setRefinedPreview(enhanced.trim());
+      } else {
+        setRefineError("Refinement returned empty result. Original prompt preserved.");
+      }
+    } catch (err: any) {
+      if (requestId === currentRefineRequestRef.current) {
+        setRefineError(err?.message || "Failed to refine prompt. Your original prompt was preserved.");
+      }
+    }
   };
 
   const acceptRefined = () => {
     if (!refinedPreview) return;
-    setText(refinedPreview);
+    const newText = refinedPreview;
+    setText(newText);
+    baseTextRef.current = newText;
     setRefinedPreview(null);
+    setRefineError(null);
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+        textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 220)}px`;
+        textareaRef.current.focus();
+      }
+    }, 0);
   };
 
   return (
@@ -143,19 +244,54 @@ export function PromptComposer({
           </div>
         )}
 
+        {refineError && (
+          <div className="panel mb-2 border-red-500/40 p-2.5 bg-red-950/40 text-xs text-red-300 flex items-center justify-between">
+            <span>{refineError}</span>
+            <button
+              type="button"
+              onClick={() => setRefineError(null)}
+              className="text-red-400 hover:text-white text-xs ml-2"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {refinedPreview && (
-          <div className="panel mb-2 border-nebula-500/40 p-3 shadow-glow-nebula bg-ink-900/80">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-nebula-soft">
-              <Sparkles className="h-3.5 w-3.5" /> Prompt Refiner
+          <div className="panel mb-2 border-nebula-500/50 p-3.5 shadow-glow-nebula bg-ink-900/90 rounded-xl">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-nebula-soft">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Refined Prompt</span>
+              </div>
+              <span className="text-[10px] font-mono text-ink-400 bg-ink-950 px-2 py-0.5 rounded border border-ink-800">
+                {refinedPreview.split(/\s+/).filter(Boolean).length} words • {refinedPreview.length} chars
+              </span>
             </div>
-            <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-sm text-ink-200">{refinedPreview}</p>
-            <div className="mt-2.5 flex justify-end gap-2">
-              <button type="button" className="btn-ghost !py-1 text-xs" onClick={() => setRefinedPreview(null)}>
-                Dismiss
-              </button>
-              <button type="button" className="btn-primary !py-1 text-xs bg-nebula-600 hover:bg-nebula-500" onClick={acceptRefined}>
-                Use This
-              </button>
+            <div className="max-h-60 sm:max-h-80 overflow-y-auto pr-1 whitespace-pre-wrap text-sm text-ink-100 leading-relaxed font-sans select-text border-y border-ink-800/60 py-2 my-1">
+              {refinedPreview}
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-ink-400">
+                Click "Use This" to replace your prompt editor with the refined version.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost !py-1 text-xs"
+                  onClick={() => setRefinedPreview(null)}
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary !py-1 text-xs bg-nebula-600 hover:bg-nebula-500 flex items-center gap-1"
+                  onClick={acceptRefined}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Use This</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -179,12 +315,17 @@ export function PromptComposer({
           </button>
 
           <textarea
+            ref={textareaRef}
             className="max-h-40 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-ink-100 outline-none placeholder:text-ink-500"
             rows={1}
             placeholder="Message Nexus…"
             value={text}
             onChange={(e) => {
               setText(e.target.value);
+              if (isListeningRef.current) {
+                stopListening();
+              }
+              baseTextRef.current = e.target.value;
               e.target.style.height = "auto";
               e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
               onType?.();

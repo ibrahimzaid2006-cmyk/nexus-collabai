@@ -1,9 +1,13 @@
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { FolderOpen, Pin, Plus, Search, SearchCode, MoreVertical, Edit2, Trash2 } from "lucide-react";
+import { FolderOpen, Pin, Plus, Search, SearchCode, MoreVertical, Edit2, Trash2, GitBranch, ChevronDown, ChevronRight, Lock, MessagesSquare } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { useChats, useCreateChat, useUpdateChat, useDeleteChat } from "@/hooks/useChats";
+import { useWorkspace } from "@/hooks/useWorkspaces";
+import { useBranchTree, useDeleteBranch } from "@/hooks/useBranches";
+import { Branch, BranchNode } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { useUIStore } from "@/store/uiStore";
 
 function getRelativeTime(dateString: string) {
   const date = new Date(dateString);
@@ -27,7 +31,8 @@ function getRelativeTime(dateString: string) {
 type TabType = "all" | "pinned" | "recent";
 
 export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; basePath: string }) {
-  const { chatId: activeChatId } = useParams();
+  const { sidebarOpen } = useUIStore();
+  const { chatId: activeChatId, branchId: activeBranchId } = useParams();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -37,6 +42,9 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timer);
   }, [search]);
+
+  const { data: wsData } = useWorkspace(workspaceId);
+  const isCollaborative = wsData?.workspace.type === "collaborative";
 
   const { data: chats, isLoading } = useChats(workspaceId, debouncedSearch);
   const createChat = useCreateChat();
@@ -58,6 +66,8 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
     if (activeTab === "recent") return all.filter((c) => !c.isPinned);
     return all;
   }, [chats, activeTab]);
+
+  if (!sidebarOpen) return null;
 
   return (
     <aside className="flex h-full w-72 flex-col border-r border-ink-700/70 bg-ink-900/60 backdrop-blur-xl">
@@ -95,6 +105,21 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
         </div>
       </div>
 
+      {isCollaborative && (
+        <div className="px-2 py-1.5 border-b border-ink-700/70">
+          <Link
+            to={`/workspace/${workspaceId}?tab=team`}
+            className="flex items-center justify-between rounded-lg bg-signal-500/10 hover:bg-signal-500/20 border border-signal-500/20 px-3 py-2 text-xs font-medium text-signal-300 transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <MessagesSquare className="h-4 w-4 text-signal-400" />
+              <span>Workspace Team Chat</span>
+            </div>
+            <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          </Link>
+        </div>
+      )}
+
       <div className="flex items-center gap-1 border-b border-ink-700/70 px-2 py-1.5">
         <Link to={`/workspace/${workspaceId}/search`} className="btn-ghost flex-1 !justify-start gap-2 !px-2 text-xs">
           <SearchCode className="h-3.5 w-3.5" /> Search chat
@@ -118,7 +143,8 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
                 key={chat._id} 
                 chat={chat} 
                 basePath={basePath} 
-                active={chat._id === activeChatId} 
+                activeChatId={activeChatId}
+                activeBranchId={activeBranchId} 
                 workspaceId={workspaceId}
               />
             ))}
@@ -132,18 +158,48 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
 function ChatListItem({
   chat,
   basePath,
-  active,
+  activeChatId,
+  activeBranchId,
   workspaceId,
 }: {
   chat: any;
   basePath: string;
-  active: boolean;
+  activeChatId?: string;
+  activeBranchId?: string;
   workspaceId: string;
 }) {
+  const isChatActive = chat._id === activeChatId;
+  const isMainActive = isChatActive && !activeBranchId;
+  const hasActiveChildBranch = isChatActive && Boolean(activeBranchId);
+
+  const { data: branchTree } = useBranchTree(chat._id);
   const updateChat = useUpdateChat(workspaceId);
   const deleteChat = useDeleteChat(workspaceId);
-
+  const deleteBranch = useDeleteBranch(chat._id);
   const navigate = useNavigate();
+
+  const branches = useMemo(() => {
+    function flatten(nodes: BranchNode[] = [], depth = 0): { branch: Branch; depth: number }[] {
+      const res: { branch: Branch; depth: number }[] = [];
+      for (const n of nodes) {
+        res.push({ branch: n.branch, depth });
+        if (n.children?.length) {
+          res.push(...flatten(n.children, depth + 1));
+        }
+      }
+      return res;
+    }
+    return flatten(branchTree);
+  }, [branchTree]);
+
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  // Auto-expand if a branch under this chat is active
+  useEffect(() => {
+    if (hasActiveChildBranch) {
+      setIsExpanded(true);
+    }
+  }, [hasActiveChildBranch]);
 
   const handleRename = () => {
     const newTitle = window.prompt("New chat name:", chat.title);
@@ -160,7 +216,7 @@ function ChatListItem({
     if (window.confirm("Are you sure you want to delete this chat?")) {
       deleteChat.mutate(chat._id, {
         onSuccess: () => {
-          if (active) {
+          if (isChatActive) {
             navigate(basePath.replace(/\/chat$/, ""));
           }
         },
@@ -168,24 +224,67 @@ function ChatListItem({
     }
   };
 
+  const handleDeleteBranch = (branch: Branch, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (window.confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
+      deleteBranch.mutate(branch._id, {
+        onSuccess: () => {
+          if (activeBranchId === branch._id) {
+            navigate(`${basePath}/${chat._id}`);
+          }
+        },
+      });
+    }
+  };
+
   return (
-    <Link
-      to={`${basePath}/${chat._id}`}
-      className={`group relative flex flex-col gap-1 rounded-lg px-2.5 py-2 text-sm transition ${
-        active ? "bg-signal-dim text-signal-soft" : "text-ink-300 hover:bg-ink-800 hover:text-ink-100"
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 overflow-hidden">
+    <div className="flex flex-col">
+      <div
+        className={`group relative flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition ${
+          isMainActive
+            ? "bg-signal-dim text-signal-soft"
+            : hasActiveChildBranch
+            ? "bg-ink-800/80 text-ink-200"
+            : "text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+        }`}
+      >
+        <Link
+          to={`${basePath}/${chat._id}`}
+          className="flex flex-1 items-center gap-2 overflow-hidden min-w-0"
+        >
           {chat.isPinned && <Pin className="h-3 w-3 shrink-0 text-signal-soft" />}
           <span className="truncate font-medium">{chat.title}</span>
-        </div>
-        
-        <div className="flex items-center">
+          {branches.length > 0 && (
+            <span
+              className="flex items-center gap-0.5 text-[10px] font-medium text-branch bg-branch/15 border border-branch/30 px-1 py-0.5 rounded shrink-0"
+              title={`${branches.length} ${branches.length === 1 ? "branch" : "branches"}`}
+            >
+              <GitBranch className="h-2.5 w-2.5" />
+              {branches.length}
+            </span>
+          )}
+        </Link>
+
+        <div className="flex items-center gap-1 shrink-0 ml-1">
+          {branches.length > 0 && (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsExpanded((prev) => !prev);
+              }}
+              className="p-0.5 text-ink-400 hover:text-ink-200 rounded transition"
+              title={isExpanded ? "Collapse branches" : "Expand branches"}
+            >
+              {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+          )}
+
           <span className="text-[10px] text-ink-500 group-hover:hidden">
             {getRelativeTime(chat.createdAt || chat.updatedAt || new Date().toISOString())}
           </span>
-          
+
           <div className="hidden group-hover:flex" onClick={(e) => e.preventDefault()}>
             <Dropdown
               trigger={
@@ -215,6 +314,53 @@ function ChatListItem({
           </div>
         </div>
       </div>
-    </Link>
+
+      {/* Nested Branches List */}
+      {isExpanded && branches.length > 0 && (
+        <div className="ml-3 pl-2 border-l-2 border-ink-800/80 my-0.5 flex flex-col gap-0.5">
+          {branches.map(({ branch, depth }) => {
+            const isBranchActive = isChatActive && activeBranchId === branch._id;
+            return (
+              <div
+                key={branch._id}
+                className={`group/branch relative flex items-center justify-between rounded-md py-1.5 px-2 text-xs transition ${
+                  isBranchActive
+                    ? "bg-branch/20 text-branch-200 font-medium"
+                    : "text-ink-400 hover:text-ink-200 hover:bg-ink-800/60"
+                }`}
+                style={{ paddingLeft: `${Math.max(8, depth * 10 + 8)}px` }}
+              >
+                <Link
+                  to={`${basePath}/${chat._id}/branch/${branch._id}`}
+                  className="flex flex-1 items-center gap-1.5 overflow-hidden truncate transition"
+                >
+                  <GitBranch className={`h-3 w-3 shrink-0 ${isBranchActive ? "text-branch" : "text-ink-500"}`} />
+                  <span className="truncate">{branch.name}</span>
+                  {branch.visibility === "private" && (
+                    <span title="Private branch"><Lock className="h-2.5 w-2.5 text-ink-500 shrink-0" /></span>
+                  )}
+                </Link>
+
+                <div className="flex items-center gap-1 shrink-0 ml-1">
+                  {isBranchActive && (
+                    <span className="text-[9px] font-semibold text-branch bg-branch/20 px-1 py-0.2 rounded border border-branch/30">
+                      active
+                    </span>
+                  )}
+                  <button
+                    onClick={(e) => handleDeleteBranch(branch, e)}
+                    className="opacity-0 group-hover/branch:opacity-100 p-0.5 hover:text-red-400 text-ink-500 rounded transition"
+                    title="Delete branch"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
+

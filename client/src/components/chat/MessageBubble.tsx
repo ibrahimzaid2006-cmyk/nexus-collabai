@@ -3,6 +3,7 @@ import { GitBranch, User as UserIcon, Copy, Clock, Check } from "lucide-react";
 import { Message } from "@/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { useState } from "react";
+import { ChatImageAttachment } from "@/components/image/ChatImageAttachment";
 
 function formatMessageTime(dateString: string) {
   const date = new Date(dateString);
@@ -66,12 +67,32 @@ export function MessageBubble({
           {message.attachments?.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-2">
               {message.attachments.map((a) => (
-                <img key={a.publicId} src={a.url} alt="attachment" className="h-32 w-32 rounded-lg object-cover border border-ink-700" />
+                <ChatImageAttachment
+                  key={a.publicId}
+                  url={a.url}
+                  size={a.size}
+                  prompt={message.content.slice(0, 80)}
+                />
               ))}
             </div>
           )}
           <div className="prose-invert prose-sm max-w-none [&_p]:m-0 [&_pre]:my-3 [&_pre]:rounded-xl [&_pre]:bg-ink-950 [&_pre]:border [&_pre]:border-ink-800 [&_pre]:p-4 [&_pre]:shadow-inner [&_code]:text-nebula-200 [&_pre_code]:text-ink-200">
-            <ReactMarkdown>{message.content}</ReactMarkdown>
+            <ReactMarkdown
+              components={{
+                img: ({ src, alt }) =>
+                  src ? (
+                    <div className="my-2 inline-block">
+                      <ChatImageAttachment
+                        url={src}
+                        alt={alt}
+                        prompt={alt || message.content.slice(0, 80)}
+                      />
+                    </div>
+                  ) : null,
+              }}
+            >
+              {message.content}
+            </ReactMarkdown>
           </div>
         </div>
 

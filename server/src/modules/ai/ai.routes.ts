@@ -9,6 +9,7 @@ import {
   guestChatSchema,
   generateImageHandler,
   generateImageSchema,
+  downloadProxyHandler,
   webSearchHandler,
   webSearchSchema,
   runCodeHandler,
@@ -20,6 +21,9 @@ const router = Router();
 
 // Guest AI chat does NOT require authentication, but is rate-limited
 router.post("/guest", aiRateLimiter, validate(guestChatSchema), guestChatHandler);
+
+// Public download proxy for reliable image downloads (handles cross-origin images)
+router.get("/download-proxy", downloadProxyHandler);
 
 // The remaining AI routes require user authentication
 router.use(requireAuth, aiRateLimiter);

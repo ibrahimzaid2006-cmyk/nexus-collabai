@@ -37,6 +37,7 @@ export class GroqProvider implements AIProvider {
       const latencyMs = Date.now() - started;
       const choice = completion.choices?.[0];
       const text = choice?.message?.content ?? "";
+      const finishReason = choice?.finish_reason || undefined;
 
       return {
         content: text,
@@ -45,6 +46,7 @@ export class GroqProvider implements AIProvider {
         inputTokens: completion.usage?.prompt_tokens,
         outputTokens: completion.usage?.completion_tokens,
         latencyMs,
+        finishReason,
       };
     } catch (err: any) {
       throw new ApiError(502, `Groq request failed: ${err?.message || "Unknown error"}`);

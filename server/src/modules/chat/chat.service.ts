@@ -36,8 +36,13 @@ export async function sendMessageAndGenerateReply(params: SendMessageParams) {
     const aiResult = await generateChatReply({
       chatId,
       branchId,
-      userMessage: { content, imageUrls: attachments.map((a) => a.url) },
+      userMessage: {
+        content,
+        imageUrls: attachments.map((a) => a.url),
+        attachments: attachments.map((a) => ({ url: a.url, mimeType: a.mimeType })),
+      },
       model,
+      excludeMessageId: userMessage._id,
     });
 
     const assistantMessage = await Message.create({

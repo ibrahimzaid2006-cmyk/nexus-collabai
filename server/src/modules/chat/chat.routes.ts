@@ -15,6 +15,7 @@ import {
   updateChatSchema,
 } from "./chat.controller";
 import branchRouter from "../branch/branch.routes";
+import healthRouter from "../health/health.routes";
 
 const router = Router();
 router.use(requireAuth);
@@ -29,5 +30,6 @@ router.get("/:chatId/messages", listMessages);
 router.post("/:chatId/messages", aiRateLimiter, validate(createMessageSchema), createMessage);
 
 router.use("/:chatId/branches", branchRouter);
+router.use("/:chatId/health", healthRouter);
 
 export default router;

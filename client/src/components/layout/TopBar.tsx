@@ -11,11 +11,13 @@ export function TopBar() {
   return (
     <div className="flex h-14 items-center justify-between border-b border-ink-800/70 bg-ink-950/50 backdrop-blur-md px-4">
       <div className="flex items-center gap-3">
-        {!sidebarOpen && (
-          <button onClick={toggleSidebar} className="text-ink-400 hover:text-ink-100 mr-2">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-          </button>
-        )}
+        <button
+          onClick={toggleSidebar}
+          className="text-ink-400 hover:text-ink-100 mr-2 p-1 rounded-md hover:bg-ink-800/50 transition-colors"
+          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
         <div className="text-sm text-ink-300 font-medium">
           Personal Chat <span className="text-ink-500 mx-1">›</span> Overview
         </div>

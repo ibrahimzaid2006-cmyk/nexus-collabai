@@ -6,7 +6,13 @@ let socket: Socket | null = null;
  * rides along automatically because withCredentials mirrors the REST client. */
 export function getSocket(): Socket {
   if (!socket) {
-    socket = io(import.meta.env.VITE_API_URL ?? window.location.origin, {
+    const isRemote =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1";
+    const socketUrl = isRemote ? window.location.origin : (import.meta.env.VITE_API_URL ?? window.location.origin);
+
+    socket = io(socketUrl, {
       withCredentials: true,
       autoConnect: true,
     });

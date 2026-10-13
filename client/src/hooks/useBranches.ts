@@ -41,3 +41,20 @@ export function useCreateBranch(chatId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["branches", chatId] }),
   });
 }
+
+export function useDeleteBranch(chatId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (branchId: string) => {
+      await api.delete(`/api/branches/${branchId}`);
+    },
+    onSuccess: () => {
+      if (chatId) {
+        queryClient.invalidateQueries({ queryKey: ["branches", chatId] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["branches"] });
+      }
+    },
+  });
+}
+

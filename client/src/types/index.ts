@@ -126,3 +126,111 @@ export interface WorkspaceContext {
   sharedFiles: SharedFile[];
   updatedAt: string;
 }
+
+export interface ContradictionFinding {
+  id: string;
+  topic: string;
+  earlierStatement: string;
+  laterStatement: string;
+  explanation: string;
+}
+
+export interface RepeatedTopicFinding {
+  id: string;
+  topic: string;
+  count: number;
+  explanation: string;
+}
+
+export interface UnresolvedItemFinding {
+  id: string;
+  text: string;
+  category: "question" | "decision" | "task" | "requirement";
+  status: "open" | "resolved" | "ignored";
+  context?: string;
+}
+
+export interface OptimizationSummary {
+  goal: string;
+  importantContext: string[];
+  decisions: string[];
+  changedDecisions: string[];
+  unresolvedItems: string[];
+  importantRequirements: string[];
+  optimizedAt?: string;
+}
+
+export interface HealthMetrics {
+  goalClarity: {
+    score: number;
+    status: string;
+    explanation: string;
+    goalShiftDetected: boolean;
+    currentGoal?: string;
+  };
+  contextQuality: {
+    score: number;
+    status: string;
+    explanation: string;
+  };
+  repetitionCount: number;
+  conflictCount: number;
+  unresolvedCount: number;
+}
+
+export interface ConversationHealth {
+  _id: string;
+  chatId: string;
+  branchId: string | null;
+  messageCountAtAnalysis: number;
+  metrics: HealthMetrics;
+  findings: {
+    contradictions: ContradictionFinding[];
+    repeatedTopics: RepeatedTopicFinding[];
+    unresolvedItems: UnresolvedItemFinding[];
+  };
+  optimizationSummary?: OptimizationSummary | null;
+  analyzedAt: string;
+  updatedAt: string;
+}
+
+export interface TeamMessageSender {
+  _id: string;
+  name: string;
+  email?: string;
+  profileImage?: string;
+}
+
+export interface TeamMessage {
+  _id: string;
+  workspaceId: string;
+  senderId: TeamMessageSender | string | null;
+  role: "user" | "assistant" | "system";
+  content: string;
+  attachments?: MessageAttachment[];
+  isAiResponse?: boolean;
+  aiMetadata?: AIMetadata;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface SavedImage {
+  _id: string;
+  userId: string;
+  workspaceId?: string | null;
+  title: string;
+  prompt: string;
+  url: string;
+  publicId?: string | null;
+  format: string;
+  dimensions?: {
+    width: number;
+    height: number;
+  };
+  size: number;
+  source: "generator" | "chat" | "upload";
+  createdAt: string;
+  updatedAt: string;
+}
+
+

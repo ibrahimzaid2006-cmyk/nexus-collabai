@@ -28,10 +28,17 @@ export function useFileUpload() {
   });
 }
 
+export interface EnhancePromptParams {
+  prompt: string;
+  model?: string;
+  provider?: string;
+}
+
 export function usePromptEnhancer() {
   return useMutation({
-    mutationFn: async (prompt: string) => {
-      const { data } = await api.post<{ enhancedPrompt: string }>("/api/ai/enhance-prompt", { prompt });
+    mutationFn: async (input: string | EnhancePromptParams) => {
+      const payload = typeof input === "string" ? { prompt: input } : input;
+      const { data } = await api.post<{ enhancedPrompt: string }>("/api/ai/enhance-prompt", payload);
       return data.enhancedPrompt;
     },
   });

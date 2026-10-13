@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
-import { Chat, Message, Workspace } from "../../models";
+import { Chat, Message, Workspace, Branch } from "../../models";
 import { assertChatOwnership, assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import { sendMessageAndGenerateReply } from "./chat.service";
 import { getIO } from "../../sockets";
@@ -90,10 +90,76 @@ export const listMessages = asyncHandler(async (req: Request, res: Response) => 
   await assertChatOwnership(req.params.chatId, req.userId as string);
   const { branchId } = req.query as { branchId?: string };
 
-  const filter: Record<string, unknown> = { chatId: req.params.chatId };
-  filter.branchId = branchId ?? null;
+  if (!branchId) {
+    const messages = await Message.find({ chatId: req.params.chatId, branchId: null }).sort({ createdAt: 1 });
+    return res.json({ messages });
+  }
 
-  const messages = await Message.find(filter).sort({ createdAt: 1 });
+  // Branch requested: resolve ancestor chain up to the fork point + branch's own messages
+  const branch = await Branch.findById(branchId);
+  if (!branch || branch.chatId.toString() !== req.params.chatId) {
+    const messages = await Message.find({ chatId: req.params.chatId, branchId }).sort({ createdAt: 1 });
+    return res.json({ messages });
+  }
+
+  // Private branches are only accessible by their creator
+  if (branch.visibility === "private" && branch.createdBy.toString() !== req.userId) {
+    throw ApiError.forbidden("This branch is private");
+  }
+
+  // Build the branch ancestor chain: from root branch down to current branch
+  const chain: any[] = [];
+  let curr: any = branch;
+  while (curr) {
+    chain.unshift(curr);
+    curr = curr.parentBranchId ? await Branch.findById(curr.parentBranchId) : null;
+  }
+
+  // Inherit main chat messages up to the root branch's fork point
+  const rootForkMsg = await Message.findById(chain[0].forkMessageId);
+  const ancestorMessages: any[] = [];
+  if (rootForkMsg) {
+    const mainMsgs = await Message.find({
+      chatId: req.params.chatId,
+      branchId: null,
+      createdAt: { $lte: rootForkMsg.createdAt },
+    }).sort({ createdAt: 1 });
+    ancestorMessages.push(...mainMsgs);
+  }
+
+  // For each intermediate branch in the chain, inherit messages up to next branch's fork point
+  for (let i = 0; i < chain.length - 1; i++) {
+    const currentB = chain[i];
+    const nextB = chain[i + 1];
+    const nextForkMsg = await Message.findById(nextB.forkMessageId);
+    const filter: Record<string, unknown> = {
+      chatId: req.params.chatId,
+      branchId: currentB._id,
+    };
+    if (nextForkMsg) {
+      filter.createdAt = { $lte: nextForkMsg.createdAt };
+    }
+    const bMsgs = await Message.find(filter).sort({ createdAt: 1 });
+    ancestorMessages.push(...bMsgs);
+  }
+
+  // Target branch messages
+  const targetBranchMessages = await Message.find({
+    chatId: req.params.chatId,
+    branchId: branch._id,
+  }).sort({ createdAt: 1 });
+
+  // Merge while preserving unique messages
+  const seenIds = new Set<string>();
+  const messages: any[] = [];
+  for (const m of [...ancestorMessages, ...targetBranchMessages]) {
+    const id = m._id.toString();
+    if (!seenIds.has(id)) {
+      seenIds.add(id);
+      messages.push(m);
+    }
+  }
+
   res.json({ messages });
 });
 

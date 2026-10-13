@@ -17,6 +17,7 @@ import invitationsPublicRoutes from "./modules/collaboration/invitations.public.
 import aiRoutes from "./modules/ai/ai.routes";
 import uploadRoutes from "./modules/upload/upload.routes";
 import promptRoutes from "./modules/prompt/prompt.routes";
+import savedImageRoutes from "./modules/savedImages/savedImage.routes";
 
 export function createApp() {
   const app = express();
@@ -33,12 +34,15 @@ export function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/users", usersRoutes);
   app.use("/api/workspaces", workspaceRoutes);
+  app.use("/api/v1/workspaces", workspaceRoutes);
   app.use("/api/chats", chatRoutes);
   app.use("/api/branches", branchDirectRoutes);
   app.use("/api/invitations", invitationsPublicRoutes);
   app.use("/api/ai", aiRoutes);
   app.use("/api/uploads", uploadRoutes);
   app.use("/api/prompts", promptRoutes);
+  app.use("/api/saved-images", savedImageRoutes);
+  app.use("/api/v1/saved-images", savedImageRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -37,6 +37,12 @@ async function canAccessChat(userId: string, chatId: string): Promise<boolean> {
   return Boolean(membership);
 }
 
+async function canAccessWorkspace(userId: string, workspaceId: string): Promise<boolean> {
+  const membership = await WorkspaceMember.findOne({ workspaceId, userId });
+  return Boolean(membership);
+}
+
+
 export function initSocketServer(httpServer: HttpServer): Server {
   io = new Server(httpServer, {
     cors: { origin: env.clientUrl, credentials: true },
@@ -116,14 +122,16 @@ export function initSocketServer(httpServer: HttpServer): Server {
       }
     );
 
-    socket.on("workspace:join", (workspaceId: string) => {
-      socket.join(`workspace:${workspaceId}`);
-      if (!onlineUsers.has(workspaceId)) onlineUsers.set(workspaceId, new Set());
-      onlineUsers.get(workspaceId)!.add(userId);
-      io!.to(`workspace:${workspaceId}`).emit("presence:update", {
-        workspaceId,
-        onlineUserIds: Array.from(onlineUsers.get(workspaceId)!),
-      });
+    socket.on("workspace:join", async (workspaceId: string) => {
+      if (await canAccessWorkspace(userId, workspaceId)) {
+        socket.join(`workspace:${workspaceId}`);
+        if (!onlineUsers.has(workspaceId)) onlineUsers.set(workspaceId, new Set());
+        onlineUsers.get(workspaceId)!.add(userId);
+        io!.to(`workspace:${workspaceId}`).emit("presence:update", {
+          workspaceId,
+          onlineUserIds: Array.from(onlineUsers.get(workspaceId)!),
+        });
+      }
     });
 
     socket.on("workspace:leave", (workspaceId: string) => {
@@ -133,6 +141,25 @@ export function initSocketServer(httpServer: HttpServer): Server {
         workspaceId,
         onlineUserIds: Array.from(onlineUsers.get(workspaceId) ?? []),
       });
+    });
+
+    socket.on("team:typing:start", async (payload: { workspaceId: string; userName?: string }) => {
+      if (payload?.workspaceId && (await canAccessWorkspace(userId, payload.workspaceId))) {
+        socket.to(`workspace:${payload.workspaceId}`).emit("team:typing:start", {
+          userId,
+          userName: payload.userName,
+          workspaceId: payload.workspaceId,
+        });
+      }
+    });
+
+    socket.on("team:typing:stop", (payload: { workspaceId: string }) => {
+      if (payload?.workspaceId) {
+        socket.to(`workspace:${payload.workspaceId}`).emit("team:typing:stop", {
+          userId,
+          workspaceId: payload.workspaceId,
+        });
+      }
     });
 
     socket.on("presence:list", (workspaceId: string) => {

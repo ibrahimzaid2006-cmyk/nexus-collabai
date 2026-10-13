@@ -2,6 +2,7 @@ export interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
   imageUrls?: string[];
+  attachments?: { url: string; mimeType?: string }[];
 }
 
 export interface AIOptions {
@@ -17,6 +18,7 @@ export interface AIResponse {
   inputTokens?: number;
   outputTokens?: number;
   latencyMs: number;
+  finishReason?: string;
 }
 
 /**

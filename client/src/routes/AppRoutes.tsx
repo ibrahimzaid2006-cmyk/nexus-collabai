@@ -25,6 +25,8 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/workspace/:workspaceId" element={<WorkspacePage />} />
+          <Route path="/workspace/:workspaceId/team-chat" element={<WorkspacePage />} />
+          <Route path="/workspace/:workspaceId/team" element={<WorkspacePage />} />
           <Route path="/workspace/:workspaceId/search" element={<SearchPage />} />
           <Route path="/workspace/:workspaceId/library" element={<LibraryPage />} />
           <Route path="/workspace/:workspaceId/chat/:chatId" element={<ChatPage />} />

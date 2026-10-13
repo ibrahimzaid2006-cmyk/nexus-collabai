@@ -8,3 +8,6 @@ export * from "./Invitation";
 export * from "./Attachment";
 export * from "./AIGeneration";
 export * from "./WorkspaceContext";
+export * from "./ConversationHealth";
+export * from "./TeamMessage";
+export * from "./SavedImage";

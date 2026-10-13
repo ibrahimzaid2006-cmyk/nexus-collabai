@@ -6,6 +6,7 @@ import { useCreateChat } from "@/hooks/useChats";
 import { useAuthStore } from "@/store/authStore";
 import { Modal } from "@/components/ui/Modal";
 import { api } from "@/services/api";
+import { GeneratedImageActions } from "@/components/image/GeneratedImageActions";
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user);
@@ -51,13 +52,22 @@ export function DashboardPage() {
   };
 
   const handleNewPersonalChat = async () => {
-    if (!personalWorkspace) return;
+    let target = personalWorkspace || workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+    if (!target) {
+      try {
+        target = await createWorkspace.mutateAsync("Personal");
+      } catch (err) {
+        console.error("Failed to create workspace", err);
+        return;
+      }
+    }
+    if (!target?._id) return;
     try {
       const chat = await createChat.mutateAsync({
-        workspaceId: personalWorkspace._id,
+        workspaceId: target._id,
         title: "New chat",
       });
-      navigate(`/workspace/${personalWorkspace._id}/chat/${chat._id}`);
+      navigate(`/workspace/${target._id}/chat/${chat._id}`);
     } catch (err) {
       console.error("Failed to create chat", err);
     }
@@ -313,20 +323,29 @@ export function DashboardPage() {
           )}
 
           {generatedImage && (
-            <div className="mt-4 flex flex-col items-center">
-              <img
-                src={generatedImage}
-                alt="Generated"
-                className="max-h-72 w-full rounded-xl object-contain border border-ink-700 shadow-glow"
-              />
-              <a
-                href={generatedImage}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 text-xs text-signal hover:underline"
-              >
-                Open full resolution in new tab ↗
-              </a>
+            <div className="mt-4 flex flex-col items-center gap-3">
+              <div className="relative group w-full flex justify-center bg-ink-950/60 rounded-xl p-2 border border-ink-800">
+                <img
+                  src={generatedImage}
+                  alt={imagePrompt}
+                  className="max-h-72 w-full rounded-lg object-contain shadow-glow"
+                />
+              </div>
+              <div className="w-full flex flex-wrap justify-between items-center gap-2 bg-ink-900/70 border border-ink-800/80 rounded-xl p-2.5">
+                <GeneratedImageActions
+                  imageUrl={generatedImage}
+                  prompt={imagePrompt}
+                  workspaceId={personalWorkspace?._id || null}
+                />
+                <a
+                  href={generatedImage}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-ink-400 hover:text-signal transition-colors flex items-center gap-1"
+                >
+                  <span>Direct URL</span> ↗
+                </a>
+              </div>
             </div>
           )}
         </div>

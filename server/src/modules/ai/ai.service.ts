@@ -15,7 +15,11 @@ const MAX_HISTORY_MESSAGES = 30;
  * the current message. This intentionally caps history length instead
  * of sending the whole chat, per the README's context-builder guidance.
  */
-async function buildContext(chatId: string, branchId: string | null): Promise<ChatMessage[]> {
+async function buildContext(
+  chatId: string,
+  branchId: string | null,
+  excludeMessageId?: Types.ObjectId | string
+): Promise<ChatMessage[]> {
   const chatDoc = await Chat.findById(chatId);
   let systemPrompt = SYSTEM_INSTRUCTIONS;
 
@@ -37,21 +41,39 @@ async function buildContext(chatId: string, branchId: string | null): Promise<Ch
   // Walk the branch chain (if we're inside one) so the branch inherits
   // everything up to its fork point, without duplicating the main chat.
   const branchChain: string[] = [];
+  let rootForkMessageId: any = null;
   if (branchId) {
     let current = await Branch.findById(branchId);
     while (current) {
       branchChain.unshift(String(current._id));
+      if (!current.parentBranchId) {
+        rootForkMessageId = current.forkMessageId;
+      }
       current = current.parentBranchId ? await Branch.findById(current.parentBranchId) : null;
     }
   }
 
-  const mainHistory = await Message.find({ chatId, branchId: null })
+  const mainFilter: Record<string, unknown> = { chatId, branchId: null };
+  if (excludeMessageId) {
+    mainFilter._id = { $ne: excludeMessageId };
+  }
+  if (rootForkMessageId) {
+    const rootForkMsg = await Message.findById(rootForkMessageId);
+    if (rootForkMsg) {
+      mainFilter.createdAt = { $lte: rootForkMsg.createdAt };
+    }
+  }
+  const mainHistory = await Message.find(mainFilter)
     .sort({ createdAt: 1 })
     .limit(MAX_HISTORY_MESSAGES)
     .lean();
 
+  const branchFilter: Record<string, unknown> = { chatId, branchId: { $in: branchChain } };
+  if (excludeMessageId) {
+    branchFilter._id = { $ne: excludeMessageId };
+  }
   const branchHistory = branchId
-    ? await Message.find({ chatId, branchId: { $in: branchChain } })
+    ? await Message.find(branchFilter)
         .sort({ createdAt: 1 })
         .limit(MAX_HISTORY_MESSAGES)
         .lean()
@@ -63,6 +85,7 @@ async function buildContext(chatId: string, branchId: string | null): Promise<Ch
       role: m.role,
       content: m.content,
       imageUrls: m.attachments?.map((a) => a.url),
+      attachments: m.attachments?.map((a) => ({ url: a.url, mimeType: a.mimeType })),
     });
   }
 
@@ -74,9 +97,14 @@ export interface GenerateChatReplyParams {
   branchId: string | null;
   userMessage: Message_ForContext;
   model?: string;
+  excludeMessageId?: Types.ObjectId | string;
 }
 
-type Message_ForContext = { content: string; imageUrls?: string[] };
+type Message_ForContext = {
+  content: string;
+  imageUrls?: string[];
+  attachments?: { url: string; mimeType?: string }[];
+};
 
 export function isGroqModel(model?: string): boolean {
   if (!model) return false;
@@ -91,9 +119,20 @@ export function isGroqModel(model?: string): boolean {
   );
 }
 
-export async function generateChatReply({ chatId, branchId, userMessage, model }: GenerateChatReplyParams) {
-  const context = await buildContext(chatId, branchId);
-  context.push({ role: "user", content: userMessage.content, imageUrls: userMessage.imageUrls });
+export async function generateChatReply({
+  chatId,
+  branchId,
+  userMessage,
+  model,
+  excludeMessageId,
+}: GenerateChatReplyParams) {
+  const context = await buildContext(chatId, branchId, excludeMessageId);
+  context.push({
+    role: "user",
+    content: userMessage.content,
+    imageUrls: userMessage.imageUrls,
+    attachments: userMessage.attachments,
+  });
 
   const providerName = isGroqModel(model) ? "groq" : "gemini";
   const provider = getProvider(providerName);

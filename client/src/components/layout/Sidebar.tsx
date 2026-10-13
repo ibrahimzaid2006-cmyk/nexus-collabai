@@ -38,7 +38,12 @@ export function Sidebar() {
     }
   };
   
-  if (!sidebarOpen) return null;
+  const handlePersonalNav = (path = "") => {
+    const target = personalWorkspace || workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+    if (target) {
+      navigate(`/workspace/${target._id}${path}`);
+    }
+  };
 
   return (
     <>
@@ -50,7 +55,11 @@ export function Sidebar() {
             </div>
             Nexus CollabAI
           </Link>
-          <button onClick={toggleSidebar} className="text-ink-400 hover:text-ink-100 p-1" title="Collapse sidebar">
+          <button
+            onClick={toggleSidebar}
+            className="text-ink-400 hover:text-ink-100 p-1 rounded-md hover:bg-ink-800/50 transition-colors"
+            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
           </button>
         </div>
@@ -76,6 +85,12 @@ export function Sidebar() {
               <div className="mt-1 space-y-1">
                 <Link
                   to={personalWorkspace ? `/workspace/${personalWorkspace._id}` : "#"}
+                  onClick={(e) => {
+                    if (!personalWorkspace) {
+                      e.preventDefault();
+                      handlePersonalNav();
+                    }
+                  }}
                   className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${
                     activeWorkspaceId === personalWorkspace?._id ? "bg-signal-dim text-signal-soft border-l-2 border-signal" : "text-ink-200 hover:bg-ink-800"
                   }`}
@@ -84,6 +99,12 @@ export function Sidebar() {
                 </Link>
                 <Link
                   to={personalWorkspace ? `/workspace/${personalWorkspace._id}/library` : "#"}
+                  onClick={(e) => {
+                    if (!personalWorkspace) {
+                      e.preventDefault();
+                      handlePersonalNav("/library");
+                    }
+                  }}
                   className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-200 hover:bg-ink-800"
                 >
                   <FolderOpen size={16} /> Library
