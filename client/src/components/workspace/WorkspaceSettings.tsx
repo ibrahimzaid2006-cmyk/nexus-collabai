@@ -3,6 +3,7 @@ import { useWorkspace, useUpdateWorkspace, useDeleteWorkspace } from "@/hooks/us
 import { useWorkspaceContext, useUpdateWorkspaceContext } from "@/hooks/useWorkspaceContext";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useNavigate } from "react-router-dom";
+import { useUIStore } from "@/store/uiStore";
 
 interface Props { workspaceId: string; canManage: boolean; isOwner: boolean; }
 
@@ -35,10 +36,20 @@ export function WorkspaceSettings({ workspaceId, canManage, isOwner }: Props) {
     }
   }, [contextData]);
 
+  const addNotification = useUIStore((s) => s.addNotification);
+
   const handleSave = async () => {
     if (!canManage) return;
-    await updateWorkspace.mutateAsync({ name, description });
-    await updateContext.mutateAsync({ instructions, knowledgeBase });
+    try {
+      await updateWorkspace.mutateAsync({ name, description });
+      await updateContext.mutateAsync({ instructions, knowledgeBase });
+      addNotification("Workspace settings saved successfully", "success");
+    } catch (err: any) {
+      addNotification(
+        err?.response?.data?.message || err?.message || "Failed to save workspace settings",
+        "error"
+      );
+    }
   };
 
   return (
@@ -123,8 +134,16 @@ export function WorkspaceSettings({ workspaceId, canManage, isOwner }: Props) {
         danger
         onCancel={() => setShowDelete(false)}
         onConfirm={async () => {
-          await deleteWorkspace.mutateAsync(workspaceId);
-          navigate("/");
+          try {
+            await deleteWorkspace.mutateAsync(workspaceId);
+            addNotification("Workspace deleted successfully", "info");
+            navigate("/dashboard");
+          } catch (err: any) {
+            addNotification(
+              err?.response?.data?.message || err?.message || "Failed to delete workspace",
+              "error"
+            );
+          }
         }}
       />
     </div>

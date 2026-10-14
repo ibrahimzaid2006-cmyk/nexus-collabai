@@ -17,8 +17,10 @@ export function useInvitation(token?: string) {
 export function useAcceptInvitation(token: string) {
   return useMutation({
     mutationFn: async () => {
-      const { data } = await api.post<{ workspace: Workspace }>(`/api/invitations/${token}/accept`);
-      return data.workspace;
+      const { data } = await api.post<{ workspace: Workspace; alreadyMember?: boolean }>(
+        `/api/invitations/${token}/accept`
+      );
+      return data;
     },
   });
 }

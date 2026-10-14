@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { MessageSquare, Search, Pin } from "lucide-react";
 import { useChats } from "@/hooks/useChats";
 import { Spinner } from "@/components/ui/Spinner";
@@ -15,8 +15,36 @@ function timeAgo(iso: string) {
 
 export function SearchPage() {
   const { workspaceId } = useParams();
-  const [query, setQuery] = useState("");
-  const { data: chats, isLoading } = useChats(workspaceId, query);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = searchParams.get("q") ?? "";
+  const [query, setQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
+
+  // Sync state if URL search param changes (e.g. navigation or TopBar search)
+  useEffect(() => {
+    const urlQ = searchParams.get("q") ?? "";
+    setQuery(urlQ);
+    setDebouncedQuery(urlQ);
+  }, [searchParams]);
+
+  // Debounce API calls and sync URL param
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = query.trim();
+      setDebouncedQuery(trimmed);
+      const currentUrlQ = searchParams.get("q") ?? "";
+      if (trimmed !== currentUrlQ) {
+        if (trimmed) {
+          setSearchParams({ q: trimmed }, { replace: true });
+        } else {
+          setSearchParams({}, { replace: true });
+        }
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, searchParams, setSearchParams]);
+
+  const { data: chats, isLoading } = useChats(workspaceId, debouncedQuery);
 
   return (
     <div className="flex-1 overflow-y-auto p-8">

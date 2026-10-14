@@ -3,6 +3,7 @@ import { ImagePlus, Send, Sparkles, X, Mic, MicOff, Bot } from "lucide-react";
 import { useImageUpload } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
+import { useUIStore } from "@/store/uiStore";
 
 function combineText(base: string, speech: string): string {
   if (!base || !base.trim()) return speech;
@@ -25,6 +26,7 @@ export function TeamChatComposer({
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [isListening, setIsListening] = useState(false);
+  const addNotification = useUIStore((s) => s.addNotification);
 
   const textRef = useRef(text);
   useEffect(() => {
@@ -69,7 +71,7 @@ export function TeamChatComposer({
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition is not supported by your browser. Please use Chrome or Edge.");
+      addNotification("Speech recognition is not supported by your browser. Please use Chrome or Edge.", "info");
       return;
     }
 
@@ -207,7 +209,7 @@ export function TeamChatComposer({
       ]);
     } catch (err) {
       console.error("Upload failed", err);
-      alert("Failed to upload image. Please try again.");
+      addNotification("Failed to upload image. Please try again.", "error");
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }

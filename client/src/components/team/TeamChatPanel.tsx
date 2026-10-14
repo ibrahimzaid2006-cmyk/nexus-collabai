@@ -17,6 +17,7 @@ import { TeamMessageBubble } from "./TeamMessageBubble";
 import { TeamChatComposer } from "./TeamChatComposer";
 import { Spinner } from "@/components/ui/Spinner";
 import { MessageAttachment } from "@/types";
+import { useUIStore } from "@/store/uiStore";
 
 export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
   const {
@@ -37,6 +38,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
   } = useTeamChat(workspaceId);
 
   const { onlineUserIds } = usePresence(workspaceId);
+  const addNotification = useUIStore((s) => s.addNotification);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
     if (isAutoScrollLocked) {
       scrollToBottom("auto");
     }
-  }, [messages.length, isAiGenerating]);
+  }, [messages.length, isAiGenerating, aiError]);
 
   // Track scroll position to determine if user scrolled up
   const handleScroll = () => {
@@ -78,7 +80,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
       setTimeout(() => scrollToBottom("smooth"), 50);
     } catch (err: any) {
       console.error("Failed to send team message:", err);
-      alert(err?.message || "Failed to send message. Please try again.");
+      addNotification(err?.message || "Failed to send message. Please try again.", "error");
     }
   };
 
@@ -232,6 +234,22 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
               <span className="text-ink-400">is thinking and generating a reply...</span>
               <Loader2 className="h-3.5 w-3.5 animate-spin text-nebula-400" />
             </div>
+          </div>
+        )}
+
+        {/* AI Error Banner */}
+        {aiError && (
+          <div className="flex items-center justify-between gap-3 py-2 px-3 my-2 rounded-xl border border-amber-500/30 bg-amber-950/30 text-amber-200 max-w-lg shadow-sm">
+            <div className="flex items-center gap-2 text-xs">
+              <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+              <span>{aiError}</span>
+            </div>
+            <button
+              onClick={() => handleSend("@Nexus please try again", [], true)}
+              className="shrink-0 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 px-2.5 py-1 text-xs font-medium text-amber-300 transition-colors"
+            >
+              Retry AI
+            </button>
           </div>
         )}
 

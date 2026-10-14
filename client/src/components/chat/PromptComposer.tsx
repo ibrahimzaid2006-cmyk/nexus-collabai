@@ -3,6 +3,7 @@ import { ImagePlus, Send, Sparkles, X, Mic, MicOff } from "lucide-react";
 import { useImageUpload, usePromptEnhancer } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
+import { useUIStore } from "@/store/uiStore";
 
 function combineText(base: string, speech: string): string {
   if (!base || !base.trim()) return speech;
@@ -26,6 +27,7 @@ export function PromptComposer({
   const [refineError, setRefineError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const currentRefineRequestRef = useRef<number>(0);
+  const addNotification = useUIStore((s) => s.addNotification);
 
   const textRef = useRef(text);
   useEffect(() => {
@@ -72,7 +74,7 @@ export function PromptComposer({
 
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition is not supported by your browser. Please use Google Chrome or Microsoft Edge.");
+      addNotification("Speech recognition is not supported in this browser. Please use Chrome or Edge.", "info");
       return;
     }
 
@@ -126,7 +128,7 @@ export function PromptComposer({
         if (event.error !== "no-speech" && event.error !== "aborted") {
           console.warn("Speech recognition error:", event.error);
           if (event.error === "not-allowed") {
-            alert("Microphone permission was denied. Please allow microphone access in your browser settings.");
+            addNotification("Microphone permission was denied. Please allow microphone access in your browser settings.", "error");
           }
         }
         stopListening(true);

@@ -14,6 +14,7 @@ import {
 import { getProvider } from "../ai/providers/ProviderFactory";
 import { isGroqModel } from "../ai/ai.service";
 import { logger } from "../../config/logger";
+import { env } from "../../config/env";
 import { ApiError } from "../../utils/ApiError";
 
 /**
@@ -271,26 +272,21 @@ You must respond ONLY with a valid JSON object matching this exact schema:
         { model: chatDoc.model }
       );
     } catch (err: any) {
-      logger.warn({ err: err?.message, model: chatDoc.model }, "Primary model call failed, trying gemini-2.0-flash fallback");
-      try {
-        const geminiFallback = getProvider("gemini");
-        aiRes = await geminiFallback.generateResponse(
-          [
+      logger.warn({ err: err?.message, model: chatDoc.model }, "Primary model call failed, checking fallback options");
+      if (providerName === "gemini" && env.groqApiKey) {
+        try {
+          const groqFallback = getProvider("groq");
+          logger.info("Attempting Groq fallback for conversation health analysis");
+          aiRes = await groqFallback.generateResponse([
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
-          ],
-          { model: "gemini-2.0-flash" }
-        );
-      } catch (geminiErr: any) {
-        logger.warn({ geminiErr: geminiErr?.message }, "Gemini fallback failed, trying Groq fallback");
-        const groqFallback = getProvider("groq");
-        aiRes = await groqFallback.generateResponse(
-          [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
-          ],
-          { model: "llama-3.1-8b-instant" }
-        );
+          ]);
+        } catch (groqErr: any) {
+          logger.warn({ err: groqErr?.message }, "Groq fallback also failed for health analysis");
+          throw err;
+        }
+      } else {
+        throw err;
       }
     }
     rawAnalysis = extractJson<RawAnalysisResult>(aiRes.content);
@@ -472,26 +468,21 @@ Respond ONLY with a valid JSON object matching this schema:
         { model: chatDoc.model }
       );
     } catch (err: any) {
-      logger.warn({ err: err?.message, model: chatDoc.model }, "Primary model call failed, trying gemini-2.0-flash fallback");
-      try {
-        const geminiFallback = getProvider("gemini");
-        aiRes = await geminiFallback.generateResponse(
-          [
+      logger.warn({ err: err?.message, model: chatDoc.model }, "Primary model call failed, checking fallback options");
+      if (providerName === "gemini" && env.groqApiKey) {
+        try {
+          const groqFallback = getProvider("groq");
+          logger.info("Attempting Groq fallback for conversation optimization");
+          aiRes = await groqFallback.generateResponse([
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
-          ],
-          { model: "gemini-2.0-flash" }
-        );
-      } catch (geminiErr: any) {
-        logger.warn({ geminiErr: geminiErr?.message }, "Gemini fallback failed, trying Groq fallback");
-        const groqFallback = getProvider("groq");
-        aiRes = await groqFallback.generateResponse(
-          [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
-          ],
-          { model: "llama-3.1-8b-instant" }
-        );
+          ]);
+        } catch (groqErr: any) {
+          logger.warn({ err: groqErr?.message }, "Groq fallback also failed for conversation optimization");
+          throw err;
+        }
+      } else {
+        throw err;
       }
     }
 

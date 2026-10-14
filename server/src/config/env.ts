@@ -28,7 +28,7 @@ export const env = {
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
 
   // Current model configured for this project
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.0-flash",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.6-flash",
 
   groqApiKey: process.env.GROQ_API_KEY ?? "",
 

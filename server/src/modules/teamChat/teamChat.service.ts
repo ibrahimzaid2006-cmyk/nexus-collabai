@@ -172,26 +172,24 @@ export async function generateTeamAiReply(
     } catch (primaryErr: any) {
       logger.warn(
         { err: primaryErr?.message, model: defaultModel },
-        "Primary AI model failed in Team Chat; trying gemini-2.0-flash fallback"
+        "Primary AI model failed in Team Chat; checking fallback options"
       );
-      try {
-        const geminiFallback = getProvider("gemini");
-        aiRes = await geminiFallback.generateResponse(messages, {
-          model: "gemini-2.0-flash",
-        });
-      } catch (geminiErr: any) {
-        logger.warn(
-          { err: geminiErr?.message },
-          "Gemini fallback failed in Team Chat; trying Groq fallback"
-        );
-        if (env.groqApiKey) {
+
+      // If primary provider is Gemini and Groq is configured, attempt Groq fallback
+      if (providerName === "gemini" && env.groqApiKey) {
+        try {
           const groqFallback = getProvider("groq");
-          aiRes = await groqFallback.generateResponse(messages, {
-            model: "llama-3.1-8b-instant",
-          });
-        } else {
-          throw geminiErr;
+          logger.info("Attempting Groq fallback in Team Chat");
+          aiRes = await groqFallback.generateResponse(messages);
+        } catch (groqErr: any) {
+          logger.warn(
+            { err: groqErr?.message },
+            "Groq fallback also failed in Team Chat"
+          );
+          throw primaryErr;
         }
+      } else {
+        throw primaryErr;
       }
     }
 
@@ -222,9 +220,15 @@ export async function generateTeamAiReply(
   } catch (err: any) {
     logger.error({ err, workspaceId }, "Failed to generate AI team response");
     if (io) {
+      const errStr = String(err?.message || "");
+      const isOverloaded = errStr.includes("503") || errStr.includes("high demand") || errStr.includes("UNAVAILABLE");
+      const userMessage = isOverloaded
+        ? "AI model is currently experiencing high demand. Please try again in a moment."
+        : "AI assistance temporarily unavailable: " + (err?.message || "Provider error");
+
       io.to(`workspace:${workspaceId}`).emit("team:ai:error", {
         workspaceId,
-        error: "AI assistance temporarily unavailable: " + (err?.message || "Provider error"),
+        error: userMessage,
       });
       io.to(`workspace:${workspaceId}`).emit("team:ai:complete", { workspaceId });
     }

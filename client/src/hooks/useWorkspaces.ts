@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
-import { Workspace, WorkspaceMember } from "@/types";
+import { Workspace, WorkspaceMember, Invitation } from "@/types";
 
 export function useWorkspaces() {
   return useQuery({
@@ -60,6 +60,7 @@ export function useRemoveMember(workspaceId: string) {
 }
 
 export function useCreateInvitation(workspaceId: string) {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ email, role }: { email: string; role: "admin" | "member" }) => {
       const { data } = await api.post<{ inviteUrl: string }>(
@@ -67,6 +68,9 @@ export function useCreateInvitation(workspaceId: string) {
         { email, role }
       );
       return data.inviteUrl;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "invitations"] });
     },
   });
 }
@@ -91,10 +95,43 @@ export function useUpdateWorkspace(workspaceId: string) {
 }
 
 export function useCreateLinkInvitation(workspaceId: string) {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (role: "admin" | "member") => {
-      const { data } = await api.post<{ inviteUrl: string }>(`/api/workspaces/${workspaceId}/invitations/link`, { role });
+    mutationFn: async ({ email, role }: { email: string; role: "admin" | "member" }) => {
+      const { data } = await api.post<{ inviteUrl: string }>(
+        `/api/workspaces/${workspaceId}/invitations/link`,
+        { email, role }
+      );
       return data.inviteUrl;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "invitations"] });
     },
   });
 }
+
+export function useWorkspaceInvitations(workspaceId?: string) {
+  return useQuery({
+    queryKey: ["workspaces", workspaceId, "invitations"],
+    queryFn: async () => {
+      const { data } = await api.get<{ invitations: Invitation[] }>(
+        `/api/workspaces/${workspaceId}/invitations`
+      );
+      return data.invitations;
+    },
+    enabled: Boolean(workspaceId),
+  });
+}
+
+export function useRevokeInvitation(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (invitationId: string) => {
+      await api.delete(`/api/workspaces/${workspaceId}/invitations/${invitationId}`);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "invitations"] });
+    },
+  });
+}
+

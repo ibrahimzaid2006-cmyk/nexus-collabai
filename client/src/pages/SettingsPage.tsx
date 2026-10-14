@@ -1,47 +1,77 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { useThemeStore } from "@/store/themeStore";
+import { useUIStore } from "@/store/uiStore";
 import { Avatar } from "@/components/ui/Avatar";
 import { User } from "@/types";
-import { User as UserIcon, Palette, Bell, Bot, Check } from "lucide-react";
+import { User as UserIcon, Palette, Bell, Bot } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
 
 export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const { mode: theme, setMode: setTheme } = useThemeStore();
+  const addNotification = useUIStore((s) => s.addNotification);
   const queryClient = useQueryClient();
   
   const [activeTab, setActiveTab] = useState("profile");
   const [name, setName] = useState(user?.name ?? "");
-  const [bio, setBio] = useState("");
-  const [emailNotifs, setEmailNotifs] = useState(true);
-  const [inAppNotifs, setInAppNotifs] = useState(true);
-  const [defaultModel, setDefaultModel] = useState("gemini-2.0-flash");
+  const [bio, setBio] = useState(user?.bio ?? "");
+  const [emailNotifs, setEmailNotifs] = useState(user?.preferences?.notifications?.email ?? true);
+  const [inAppNotifs, setInAppNotifs] = useState(user?.preferences?.notifications?.inApp ?? true);
+  const [defaultModel, setDefaultModel] = useState(user?.preferences?.defaultModel ?? "gemini-3.6-flash");
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name ?? "");
+      setBio(user.bio ?? "");
+      setEmailNotifs(user.preferences?.notifications?.email ?? true);
+      setInAppNotifs(user.preferences?.notifications?.inApp ?? true);
+      if (user.preferences?.defaultModel) {
+        setDefaultModel(user.preferences.defaultModel);
+      }
+    }
+  }, [user]);
 
   const updateProfile = useMutation({
-    mutationFn: async (newName: string) => {
-      const { data } = await api.patch<{ user: User }>("/api/users/me", { name: newName });
+    mutationFn: async (payload: { name: string; bio: string }) => {
+      const { data } = await api.patch<{ user: User }>("/api/users/me", payload);
       return data.user;
     },
     onSuccess: (updated) => {
       setUser(updated);
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      addNotification("Profile updated successfully", "success");
+    },
+    onError: (err: any) => {
+      addNotification(err?.response?.data?.message || err?.message || "Failed to update profile", "error");
     },
   });
 
   const updatePreferences = useMutation({
     mutationFn: async () => {
-      const { data } = await api.patch("/api/users/me/preferences", { 
+      const { data } = await api.patch<{ user: User }>("/api/users/me/preferences", { 
         theme,
-        emailNotifications: emailNotifs,
-        inAppNotifications: inAppNotifs,
+        notifications: {
+          email: emailNotifs,
+          inApp: inAppNotifs,
+        },
         defaultModel
       });
-      return data;
-    }
+      return data.user;
+    },
+    onSuccess: (updated) => {
+      if (updated) {
+        setUser(updated);
+      }
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      addNotification("Preferences saved successfully", "success");
+    },
+    onError: (err: any) => {
+      addNotification(err?.response?.data?.message || err?.message || "Failed to save preferences", "error");
+    },
   });
 
   if (!user) return null;
@@ -107,10 +137,14 @@ export function SettingsPage() {
                   <div>
                     <button
                       className="btn-primary"
-                      onClick={() => updateProfile.mutate(name)}
-                      disabled={!name.trim() || name === user.name || updateProfile.isPending}
+                      onClick={() => updateProfile.mutate({ name: name.trim(), bio: bio.trim() })}
+                      disabled={
+                        !name.trim() ||
+                        (name.trim() === (user.name ?? "").trim() && bio.trim() === (user.bio ?? "").trim()) ||
+                        updateProfile.isPending
+                      }
                     >
-                      Save Changes
+                      {updateProfile.isPending ? "Saving..." : "Save Changes"}
                     </button>
                   </div>
                 </div>
@@ -192,8 +226,12 @@ export function SettingsPage() {
                 </div>
 
                 <div className="pt-4 flex justify-end">
-                  <button className="btn-primary" onClick={() => updatePreferences.mutate()} disabled={updatePreferences.isPending}>
-                    Save Preferences
+                  <button
+                    className="btn-primary"
+                    onClick={() => updatePreferences.mutate()}
+                    disabled={updatePreferences.isPending}
+                  >
+                    {updatePreferences.isPending ? "Saving..." : "Save Preferences"}
                   </button>
                 </div>
               </div>
@@ -217,15 +255,21 @@ export function SettingsPage() {
                       value={defaultModel}
                       onChange={e => setDefaultModel(e.target.value)}
                     >
-                      <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-                      <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
-                      <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+                      <option value="gemini-3.6-flash">Gemini 3.6 Flash — fast & capable</option>
+                      <option value="openai/gpt-oss-20b">GPT OSS 20B (Groq)</option>
+                      {defaultModel !== "gemini-3.6-flash" && defaultModel !== "openai/gpt-oss-20b" && (
+                        <option value={defaultModel}>{defaultModel}</option>
+                      )}
                     </select>
                   </div>
                   
                   <div className="pt-4 flex justify-end">
-                    <button className="btn-primary" onClick={() => updatePreferences.mutate()} disabled={updatePreferences.isPending}>
-                      Save Preferences
+                    <button
+                      className="btn-primary"
+                      onClick={() => updatePreferences.mutate()}
+                      disabled={updatePreferences.isPending}
+                    >
+                      {updatePreferences.isPending ? "Saving..." : "Save Preferences"}
                     </button>
                   </div>
                 </div>

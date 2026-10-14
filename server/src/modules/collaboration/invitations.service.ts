@@ -1,69 +1,248 @@
-import { Invitation, Workspace, WorkspaceMember } from "../../models";
+import { Invitation, User, Workspace, WorkspaceMember } from "../../models";
 import { ApiError } from "../../utils/ApiError";
 import { generateInviteToken, hashToken } from "../../utils/token";
 
-const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-export async function createInvitation(workspaceId: string, invitedBy: string, email: string, role: "admin" | "member") {
-  const { raw, hash } = generateInviteToken();
-  const invitation = await Invitation.create({
-    workspaceId,
-    invitedBy,
-    email: email.toLowerCase(),
-    tokenHash: hash,
-    role,
-    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-  });
-  // The raw token is returned exactly once, to be turned into a /invite/<token> link.
-  return { invitation, rawToken: raw };
-}
+/**
+ * Creates a unique, recipient-specific invitation for a workspace.
+ * Any previous pending invitations for this email in this workspace are superseded.
+ */
+export async function createInvitation(
+  workspaceId: string,
+  invitedBy: string,
+  email: string,
+  role: "admin" | "member"
+) {
+  const workspace = await Workspace.findById(workspaceId);
+  if (!workspace) throw ApiError.notFound("Workspace not found");
 
-export async function createLinkInvitation(workspaceId: string, invitedBy: string, role: "admin" | "member") {
-  const { raw, hash } = generateInviteToken();
-  const invitation = await Invitation.create({
-    workspaceId,
-    invitedBy,
-    type: "link",
-    tokenHash: hash,
-    role,
-    maxUses: 1,
-    usedCount: 0,
-    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-  });
-  return { invitation, rawToken: raw };
-}
+  const normalizedEmail = email.toLowerCase().trim();
 
-export async function getInvitationByToken(rawToken: string) {
-  const invitation = await Invitation.findOne({ tokenHash: hashToken(rawToken) }).populate(
-    "workspaceId",
-    "name type"
+  // If user already exists and is already a member, prevent redundant invitations
+  const existingUser = await User.findOne({ email: normalizedEmail });
+  if (existingUser) {
+    const existingMember = await WorkspaceMember.findOne({ workspaceId, userId: existingUser._id });
+    if (existingMember) {
+      throw ApiError.conflict("User is already a member of this workspace");
+    }
+  }
+
+  // Supersede any previously issued pending invitation for this recipient in this workspace
+  await Invitation.updateMany(
+    { workspaceId, email: normalizedEmail, status: "pending" },
+    { $set: { status: "revoked", revokedAt: new Date() } }
   );
-  if (!invitation) throw ApiError.notFound("Invitation not found");
-  if (invitation.acceptedAt || (invitation.type === "link" && invitation.usedCount >= invitation.maxUses)) {
-    throw ApiError.conflict("Invitation has been fully used");
-  }
-  if (invitation.expiresAt < new Date()) throw ApiError.conflict("Invitation has expired");
-  return invitation;
+
+  const { raw, hash } = generateInviteToken();
+  const invitation = await Invitation.create({
+    workspaceId,
+    invitedBy,
+    email: normalizedEmail,
+    tokenHash: hash,
+    role,
+    type: "email",
+    status: "pending",
+    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+  });
+
+  return { invitation, rawToken: raw };
 }
 
-export async function acceptInvitation(rawToken: string, userId: string) {
-  const invitation = await getInvitationByToken(rawToken);
-
-  if (invitation.type === "link" && invitation.usedCount >= invitation.maxUses) {
-    throw ApiError.conflict("Invitation has been fully used");
-  }
-
-  const existing = await WorkspaceMember.findOne({ workspaceId: invitation.workspaceId, userId });
-  if (!existing) {
-    await WorkspaceMember.create({ workspaceId: invitation.workspaceId, userId, role: invitation.role });
-  }
-  
-  invitation.usedCount = (invitation.usedCount || 0) + 1;
-  if (invitation.usedCount >= invitation.maxUses || invitation.type === "email") {
-    invitation.acceptedAt = new Date();
-  }
+/**
+ * Creates a link invitation tied to the specified recipient email.
+ */
+export async function createLinkInvitation(
+  workspaceId: string,
+  invitedBy: string,
+  email: string,
+  role: "admin" | "member"
+) {
+  const { invitation, rawToken } = await createInvitation(workspaceId, invitedBy, email, role);
+  invitation.type = "link";
   await invitation.save();
+  return { invitation, rawToken };
+}
+
+/**
+ * Retrieves invitation metadata by token for display on the Invite Page.
+ * Returns safe metadata without exposing internal or unrelated workspace details.
+ * Also checks if the requesting user (if authenticated) is already a member or has email mismatch.
+ */
+export async function getInvitationByToken(rawToken: string, currentUserId?: string) {
+  const tokenHash = hashToken(rawToken);
+  const invitation = await Invitation.findOne({ tokenHash }).populate(
+    "workspaceId",
+    "name type description"
+  );
+
+  if (!invitation) {
+    throw ApiError.notFound("Invitation not found or invalid link");
+  }
+
+  const workspace = invitation.workspaceId as any;
+  if (!workspace || !workspace._id) {
+    throw ApiError.notFound("The workspace for this invitation no longer exists");
+  }
+
+  if (invitation.status === "revoked" || invitation.revokedAt) {
+    throw ApiError.badRequest("This invitation has been revoked by the workspace administrator");
+  }
+
+  let isMember = false;
+  let isIntendedRecipient = false;
+  let wasRemoved = false;
+  let currentUserEmail = "";
+
+  if (currentUserId) {
+    const user = await User.findById(currentUserId).lean();
+    if (user) {
+      currentUserEmail = user.email;
+      isIntendedRecipient = user.email.toLowerCase() === invitation.email.toLowerCase();
+
+      const membership = await WorkspaceMember.findOne({
+        workspaceId: workspace._id,
+        userId: currentUserId,
+      });
+
+      if (membership) {
+        isMember = true;
+      } else if (invitation.acceptedAt && isIntendedRecipient) {
+        // User previously accepted this invitation, but is no longer in WorkspaceMember (was removed)
+        wasRemoved = true;
+      }
+    }
+  }
+
+  // If not already an active member, enforce expiration policy
+  if (!isMember && invitation.expiresAt < new Date()) {
+    throw ApiError.badRequest(
+      "This invitation has expired. Please request a new invitation from the workspace owner."
+    );
+  }
+
+  if (wasRemoved) {
+    throw ApiError.forbidden(
+      "Your membership in this workspace has ended. Please request a new invitation to rejoin."
+    );
+  }
+
+  return {
+    id: invitation._id,
+    workspace: {
+      id: workspace._id,
+      name: workspace.name,
+      type: workspace.type,
+      description: workspace.description || "",
+    },
+    email: invitation.email,
+    role: invitation.role,
+    status: invitation.status,
+    expiresAt: invitation.expiresAt,
+    isMember,
+    isIntendedRecipient,
+    wasRemoved,
+    currentUserEmail,
+  };
+}
+
+/**
+ * Accepts an invitation for the authenticated user with strict recipient verification.
+ * Idempotent: If the intended recipient previously accepted and is already a member,
+ * returns the workspace without error or repeated acceptance.
+ */
+export async function acceptInvitation(rawToken: string, userId: string) {
+  const tokenHash = hashToken(rawToken);
+  const invitation = await Invitation.findOne({ tokenHash });
+
+  if (!invitation) {
+    throw ApiError.notFound("Invitation not found or invalid link");
+  }
 
   const workspace = await Workspace.findById(invitation.workspaceId);
-  return { workspace };
+  if (!workspace) {
+    throw ApiError.notFound("The workspace for this invitation no longer exists");
+  }
+
+  if (invitation.status === "revoked" || invitation.revokedAt) {
+    throw ApiError.badRequest("This invitation has been revoked by the workspace administrator");
+  }
+
+  const user = await User.findById(userId);
+  if (!user) {
+    throw ApiError.unauthorized("User account not found");
+  }
+
+  // 1. Strict recipient verification: Only the invited email can accept
+  if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+    throw ApiError.forbidden(
+      `This invitation was created for ${invitation.email}, but you are signed in as ${user.email}. Please switch to the invited account.`
+    );
+  }
+
+  // 2. Reusability: Check if user is already an active member
+  const existingMember = await WorkspaceMember.findOne({
+    workspaceId: invitation.workspaceId,
+    userId: user._id,
+  });
+
+  if (existingMember) {
+    return { workspace, alreadyMember: true };
+  }
+
+  // 3. Removal protection: If invitation was previously accepted but user is not currently in WorkspaceMember,
+  // access was removed by an administrator. They cannot rejoin via the old link.
+  if (invitation.acceptedAt) {
+    throw ApiError.forbidden(
+      "Your membership in this workspace has ended. Please request a new invitation from the workspace owner to rejoin."
+    );
+  }
+
+  // 4. Expiration check for unaccepted invitations
+  if (invitation.expiresAt < new Date()) {
+    throw ApiError.badRequest(
+      "This invitation has expired. Please request a new invitation from the workspace owner."
+    );
+  }
+
+  // 5. Atomic, idempotent membership creation (prevents duplicate memberships on concurrent requests)
+  await WorkspaceMember.findOneAndUpdate(
+    { workspaceId: invitation.workspaceId, userId: user._id },
+    {
+      $setOnInsert: {
+        workspaceId: invitation.workspaceId,
+        userId: user._id,
+        role: invitation.role,
+        joinedAt: new Date(),
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  // Mark invitation accepted
+  invitation.status = "accepted";
+  invitation.acceptedAt = new Date();
+  invitation.acceptedBy = user._id;
+  invitation.usedCount = (invitation.usedCount || 0) + 1;
+  await invitation.save();
+
+  return { workspace, alreadyMember: false };
+}
+
+/**
+ * Revokes an existing invitation. Requires admin or owner role in the workspace.
+ */
+export async function revokeInvitation(
+  workspaceId: string,
+  invitationId: string,
+  _requesterUserId: string
+) {
+  const invitation = await Invitation.findOne({ _id: invitationId, workspaceId });
+  if (!invitation) throw ApiError.notFound("Invitation not found");
+
+  invitation.status = "revoked";
+  invitation.revokedAt = new Date();
+  await invitation.save();
+
+  return { message: "Invitation revoked successfully" };
 }

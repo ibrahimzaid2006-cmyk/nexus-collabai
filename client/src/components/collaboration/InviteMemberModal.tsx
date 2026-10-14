@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { Check, Copy, Link as LinkIcon, MessageCircle } from "lucide-react";
+import { Check, Copy, Link as LinkIcon, MessageCircle, Trash2, Clock } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { useCreateInvitation, useCreateLinkInvitation } from "@/hooks/useWorkspaces";
+import {
+  useCreateInvitation,
+  useCreateLinkInvitation,
+  useWorkspaceInvitations,
+  useRevokeInvitation,
+  useWorkspaceMembers,
+} from "@/hooks/useWorkspaces";
 import { Avatar } from "@/components/ui/Avatar";
-import { useWorkspaceMembers } from "@/hooks/useWorkspaces";
+import { useUIStore } from "@/store/uiStore";
 import { WorkspaceMember } from "@/types";
 
 interface PopulatedUser {
@@ -27,20 +33,50 @@ export function InviteMemberModal({
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [inviteType, setInviteType] = useState<"email" | "link">("email");
-  
+  const addNotification = useUIStore((s) => s.addNotification);
+
   const createInvitation = useCreateInvitation(workspaceId);
   const createLinkInvitation = useCreateLinkInvitation(workspaceId);
   const { data: members } = useWorkspaceMembers(workspaceId);
+  const { data: pendingInvitations } = useWorkspaceInvitations(workspaceId);
+  const revokeInvitation = useRevokeInvitation(workspaceId);
 
   const handleEmailInvite = async () => {
     if (!email.trim()) return;
-    const url = await createInvitation.mutateAsync({ email: email.trim(), role });
-    setInviteUrl(url);
+    try {
+      const url = await createInvitation.mutateAsync({ email: email.trim(), role });
+      setInviteUrl(url);
+    } catch (err: any) {
+      addNotification(
+        err?.response?.data?.message || err?.message || "Failed to create invitation",
+        "error"
+      );
+    }
   };
 
   const handleLinkInvite = async () => {
-    const url = await createLinkInvitation.mutateAsync(role);
-    setInviteUrl(url);
+    if (!email.trim()) return;
+    try {
+      const url = await createLinkInvitation.mutateAsync({ email: email.trim(), role });
+      setInviteUrl(url);
+    } catch (err: any) {
+      addNotification(
+        err?.response?.data?.message || err?.message || "Failed to generate invitation link",
+        "error"
+      );
+    }
+  };
+
+  const handleRevoke = async (invitationId: string, recipientEmail: string) => {
+    try {
+      await revokeInvitation.mutateAsync(invitationId);
+      addNotification(`Invitation for ${recipientEmail} has been revoked`, "info");
+    } catch (err: any) {
+      addNotification(
+        err?.response?.data?.message || err?.message || "Failed to revoke invitation",
+        "error"
+      );
+    }
   };
 
   const handleClose = () => {
@@ -56,18 +92,38 @@ export function InviteMemberModal({
       {!inviteUrl ? (
         <div className="flex flex-col gap-5">
           <div className="flex bg-ink-900 rounded-lg p-1">
-            <button 
-              className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${inviteType === 'email' ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:text-ink-200'}`}
+            <button
+              className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${
+                inviteType === "email" ? "bg-ink-800 text-ink-100" : "text-ink-400 hover:text-ink-200"
+              }`}
               onClick={() => setInviteType("email")}
             >
               Invite via email
             </button>
-            <button 
-              className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${inviteType === 'link' ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:text-ink-200'}`}
+            <button
+              className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${
+                inviteType === "link" ? "bg-ink-800 text-ink-100" : "text-ink-400 hover:text-ink-200"
+              }`}
               onClick={() => setInviteType("link")}
             >
               Invite via link
             </button>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-ink-400">Recipient Email Address</label>
+            <input
+              className="input"
+              type="email"
+              placeholder="teammate@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            {inviteType === "link" && (
+              <p className="mt-1 text-[11px] text-ink-500">
+                Links are recipient-specific and cryptographically tied to this email address.
+              </p>
+            )}
           </div>
 
           <div>
@@ -81,47 +137,68 @@ export function InviteMemberModal({
               <option value="admin">Admin</option>
             </select>
             <p className="mt-1.5 text-[10px] text-ink-500">
-              {role === "admin" ? "Admins can manage workspace settings and members." : "Members can participate in all shared chats."}
+              {role === "admin"
+                ? "Admins can manage workspace settings, invites, and members."
+                : "Members can participate in all shared chats."}
             </p>
           </div>
 
           {inviteType === "email" ? (
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-ink-400">Email address</label>
-                <input
-                  className="input"
-                  type="email"
-                  placeholder="teammate@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <button
-                className="btn-primary mt-2 w-full"
-                onClick={handleEmailInvite}
-                disabled={createInvitation.isPending || !email.trim()}
-              >
-                Send Invite
-              </button>
-            </div>
+            <button
+              className="btn-primary w-full"
+              onClick={handleEmailInvite}
+              disabled={createInvitation.isPending || !email.trim()}
+            >
+              {createInvitation.isPending ? "Sending..." : "Send Invite"}
+            </button>
           ) : (
-            <div className="flex flex-col gap-3">
-              <button
-                className="btn-primary mt-2 w-full"
-                onClick={handleLinkInvite}
-                disabled={createLinkInvitation.isPending}
-              >
-                <LinkIcon className="h-4 w-4 mr-2" /> Generate Link
-              </button>
+            <button
+              className="btn-primary w-full"
+              onClick={handleLinkInvite}
+              disabled={createLinkInvitation.isPending || !email.trim()}
+            >
+              <LinkIcon className="h-4 w-4 mr-2" />
+              {createLinkInvitation.isPending ? "Generating..." : "Generate Recipient Link"}
+            </button>
+          )}
+
+          {pendingInvitations && pendingInvitations.length > 0 && (
+            <div className="mt-2 border-t border-ink-800 pt-3">
+              <p className="text-xs font-medium text-ink-300 mb-2 flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-signal" /> Pending Invitations ({pendingInvitations.length})
+              </p>
+              <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                {pendingInvitations.map((inv) => (
+                  <div
+                    key={inv._id}
+                    className="flex items-center justify-between rounded-md bg-ink-900/60 border border-ink-800 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1 mr-2">
+                      <p className="truncate font-medium text-ink-200">{inv.email}</p>
+                      <p className="text-[10px] text-ink-500 capitalize">{inv.role}</p>
+                    </div>
+                    <button
+                      className="btn-ghost !p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded"
+                      title="Revoke invitation"
+                      onClick={() => {
+                        const targetId = inv._id || inv.id;
+                        if (targetId) handleRevoke(targetId, inv.email);
+                      }}
+                      disabled={revokeInvitation.isPending}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
           {members && members.length > 0 && (
-            <div className="mt-2 border-t border-ink-800 pt-4">
-              <p className="text-xs font-medium text-ink-400 mb-2">Members already in workspace</p>
+            <div className="mt-2 border-t border-ink-800 pt-3">
+              <p className="text-xs font-medium text-ink-400 mb-2">Members in workspace</p>
               <div className="flex -space-x-2 overflow-hidden">
-                {members.slice(0, 5).map(member => {
+                {members.slice(0, 5).map((member) => {
                   const user = member.userId as unknown as PopulatedUser;
                   return (
                     <div key={member._id} className="inline-block h-8 w-8 rounded-full ring-2 ring-ink-950">

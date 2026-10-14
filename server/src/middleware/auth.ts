@@ -37,6 +37,23 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   }
 }
 
+export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+  const cookieToken = req.cookies?.[COOKIE_NAME];
+  const header = req.headers.authorization;
+  const bearerToken = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+  const token = cookieToken ?? bearerToken;
+
+  if (token) {
+    try {
+      const payload = verifySessionToken(token);
+      req.userId = payload.userId;
+    } catch {
+      // Stale or invalid session token ignored in optionalAuth
+    }
+  }
+  next();
+}
+
 /** Loads the authenticated user document, guarding against a stale/deleted
  * account still carrying a valid token. */
 export async function requireUser(req: Request, _res: Response, next: NextFunction) {

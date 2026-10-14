@@ -94,17 +94,24 @@ export interface BranchNode {
 }
 
 export interface Invitation {
-  _id: string;
-  workspaceId: string | { _id: string; name: string; type: WorkspaceType };
-  invitedBy: string;
+  _id?: string;
+  id?: string;
+  workspaceId?: string | { _id: string; name: string; type: WorkspaceType };
+  workspace?: { id: string; name: string; type: WorkspaceType; description?: string };
+  invitedBy?: string | { _id: string; name: string; email: string };
   email: string;
   role: WorkspaceRole;
+  status?: "pending" | "accepted" | "revoked";
   expiresAt: string;
-  acceptedAt: string | null;
-  createdAt: string;
+  acceptedAt?: string | null;
+  createdAt?: string;
   type?: "email" | "link";
   maxUses?: number;
   usedCount?: number;
+  isMember?: boolean;
+  isIntendedRecipient?: boolean;
+  wasRemoved?: boolean;
+  currentUserEmail?: string;
 }
 
 export interface SharedFile {

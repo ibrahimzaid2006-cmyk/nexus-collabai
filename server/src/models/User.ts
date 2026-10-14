@@ -31,7 +31,7 @@ const userSchema = new Schema<IUser>(
         inApp: { type: Boolean, default: true },
       },
       language: { type: String, default: "en" },
-      defaultModel: { type: String, default: "gemini-2.0-flash" },
+      defaultModel: { type: String, default: "gemini-3.6-flash" },
     },
   },
   { timestamps: true }

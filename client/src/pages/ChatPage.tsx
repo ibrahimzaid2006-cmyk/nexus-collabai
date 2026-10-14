@@ -25,7 +25,7 @@ export function ChatPage() {
   const { workspaceId, chatId, branchId } = useParams();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const { contextPanelOpen, toggleContextPanel } = useUIStore();
+  const { contextPanelOpen, toggleContextPanel, addNotification } = useUIStore();
   const [activeTab, setActiveTab] = useState("context");
   const [forkMessage, setForkMessage] = useState<Message | null>(null);
 
@@ -59,7 +59,7 @@ export function ChatPage() {
 
   const handleCreateBranch = () => {
     if (!messages || messages.length === 0) {
-      alert("Please send at least one message in the chat before creating a branch.");
+      addNotification("Please send at least one message in the chat before creating a branch.", "info");
       return;
     }
     const latest = messages[messages.length - 1];
@@ -243,8 +243,9 @@ export function ChatPage() {
 
                 <div className="panel p-3">
                   <h3 className="text-sm font-medium text-ink-100 mb-2">AI Prompt Refiner</h3>
-                  <p className="text-xs text-ink-400 mb-3">Make your prompts clearer and more effective before sending.</p>
-                  <button className="btn-primary w-full text-xs py-1.5">Enable Auto-Refine</button>
+                  <p className="text-xs text-ink-400 leading-relaxed">
+                    Make your prompts clearer and more effective before sending. Click the Sparkles icon directly in the prompt composer below to preview and apply AI refinements.
+                  </p>
                 </div>
               </div>
             )}
