@@ -7,6 +7,8 @@ import { useBranchTree, useDeleteBranch } from "@/hooks/useBranches";
 import { Branch, BranchNode } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useUIStore } from "@/store/uiStore";
 
 function getRelativeTime(dateString: string) {
@@ -193,6 +195,10 @@ function ChatListItem({
   }, [branchTree]);
 
   const [isExpanded, setIsExpanded] = useState(true);
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [renameTitle, setRenameTitle] = useState(chat.title);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [branchToDelete, setBranchToDelete] = useState<Branch | null>(null);
 
   // Auto-expand if a branch under this chat is active
   useEffect(() => {
@@ -202,10 +208,16 @@ function ChatListItem({
   }, [hasActiveChildBranch]);
 
   const handleRename = () => {
-    const newTitle = window.prompt("New chat name:", chat.title);
-    if (newTitle && newTitle !== chat.title) {
-      updateChat.mutate({ chatId: chat._id, title: newTitle });
+    setRenameTitle(chat.title);
+    setShowRenameModal(true);
+  };
+
+  const handleConfirmRename = () => {
+    const trimmed = renameTitle.trim();
+    if (trimmed && trimmed !== chat.title) {
+      updateChat.mutate({ chatId: chat._id, title: trimmed });
     }
+    setShowRenameModal(false);
   };
 
   const handleTogglePin = () => {
@@ -213,29 +225,37 @@ function ChatListItem({
   };
 
   const handleDelete = () => {
-    if (window.confirm("Are you sure you want to delete this chat?")) {
-      deleteChat.mutate(chat._id, {
-        onSuccess: () => {
-          if (isChatActive) {
-            navigate(basePath.replace(/\/chat$/, ""));
-          }
-        },
-      });
-    }
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmDelete = () => {
+    deleteChat.mutate(chat._id, {
+      onSuccess: () => {
+        if (isChatActive) {
+          navigate(basePath.replace(/\/chat$/, ""));
+        }
+      },
+    });
+    setShowDeleteConfirm(false);
   };
 
   const handleDeleteBranch = (branch: Branch, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (window.confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
-      deleteBranch.mutate(branch._id, {
-        onSuccess: () => {
-          if (activeBranchId === branch._id) {
-            navigate(`${basePath}/${chat._id}`);
-          }
-        },
-      });
-    }
+    setBranchToDelete(branch);
+  };
+
+  const handleConfirmDeleteBranch = () => {
+    if (!branchToDelete) return;
+    const branchId = branchToDelete._id;
+    deleteBranch.mutate(branchId, {
+      onSuccess: () => {
+        if (activeBranchId === branchId) {
+          navigate(`${basePath}/${chat._id}`);
+        }
+      },
+    });
+    setBranchToDelete(null);
   };
 
   return (
@@ -360,6 +380,57 @@ function ChatListItem({
           })}
         </div>
       )}
+
+      {/* Rename Chat Modal */}
+      <Modal open={showRenameModal} onClose={() => setShowRenameModal(false)} title="Rename Conversation">
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs text-ink-400">Conversation Title</label>
+            <input
+              className="input"
+              value={renameTitle}
+              onChange={(e) => setRenameTitle(e.target.value)}
+              placeholder="e.g. Project brainstorm"
+              autoFocus
+              onKeyDown={(e) => e.key === "Enter" && handleConfirmRename()}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setShowRenameModal(false)}>
+              Cancel
+            </button>
+            <button
+              className="btn-primary"
+              onClick={handleConfirmRename}
+              disabled={!renameTitle.trim() || renameTitle.trim() === chat.title}
+            >
+              Save Title
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete Chat Confirmation */}
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Delete Conversation"
+        message="Are you sure you want to permanently delete this conversation? All messages and branches in this chat will be lost."
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      {/* Delete Branch Confirmation */}
+      <ConfirmDialog
+        open={Boolean(branchToDelete)}
+        title="Delete Branch"
+        message={`Are you sure you want to delete branch "${branchToDelete?.name}"? All descendant sub-branches and messages will be removed.`}
+        confirmLabel="Delete Branch"
+        danger
+        onCancel={() => setBranchToDelete(null)}
+        onConfirm={handleConfirmDeleteBranch}
+      />
     </div>
   );
 }

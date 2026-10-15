@@ -10,6 +10,7 @@ import { BranchTree } from "@/components/branches/BranchTree";
 import { CreateBranchDialog } from "@/components/branches/CreateBranchDialog";
 import { ConversationHealthPanel } from "@/components/health/ConversationHealthPanel";
 import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { GeneratedImageActions } from "@/components/image/GeneratedImageActions";
 import { api } from "@/services/api";
 import { useChat, useUpdateChat, useDeleteChat } from "@/hooks/useChats";
@@ -35,6 +36,11 @@ export function ChatPage() {
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+
+  // Rename & Delete modal states
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const { data: chat } = useChat(chatId);
   const { data: messages, isLoading, typingUserIds } = useMessages(chatId, branchId ?? null);
@@ -67,10 +73,16 @@ export function ChatPage() {
   };
 
   const handleRenameChat = () => {
-    const newTitle = window.prompt("New chat name:", chat?.title);
-    if (newTitle && newTitle !== chat?.title) {
-      updateChat.mutate({ chatId: chatId as string, title: newTitle });
+    setRenameTitle(chat?.title || "");
+    setShowRenameModal(true);
+  };
+
+  const handleConfirmRename = () => {
+    const trimmed = renameTitle.trim();
+    if (trimmed && trimmed !== chat?.title) {
+      updateChat.mutate({ chatId: chatId as string, title: trimmed });
     }
+    setShowRenameModal(false);
   };
 
   const handleTogglePinChat = () => {
@@ -80,11 +92,14 @@ export function ChatPage() {
   };
 
   const handleDeleteChat = () => {
-    if (window.confirm("Are you sure you want to delete this chat?")) {
-      deleteChat.mutate(chatId as string, {
-        onSuccess: () => navigate(`/workspace/${workspaceId}`),
-      });
-    }
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDelete = () => {
+    deleteChat.mutate(chatId as string, {
+      onSuccess: () => navigate(`/workspace/${workspaceId}`),
+    });
+    setShowDeleteModal(false);
   };
 
   if (!workspaceId || !chatId) return null;
@@ -318,6 +333,46 @@ export function ChatPage() {
           )}
         </div>
       </Modal>
+
+      {/* Rename Chat Modal */}
+      <Modal open={showRenameModal} onClose={() => setShowRenameModal(false)} title="Rename Conversation">
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs text-ink-400">Conversation Title</label>
+            <input
+              className="input"
+              value={renameTitle}
+              onChange={(e) => setRenameTitle(e.target.value)}
+              placeholder="e.g. Project brainstorm"
+              autoFocus
+              onKeyDown={(e) => e.key === "Enter" && handleConfirmRename()}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setShowRenameModal(false)}>
+              Cancel
+            </button>
+            <button
+              className="btn-primary"
+              onClick={handleConfirmRename}
+              disabled={!renameTitle.trim() || renameTitle.trim() === chat?.title}
+            >
+              Save Title
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete Chat Confirmation */}
+      <ConfirmDialog
+        open={showDeleteModal}
+        title="Delete Conversation"
+        message="Are you sure you want to permanently delete this chat? All messages and associated conversation branches will be removed."
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

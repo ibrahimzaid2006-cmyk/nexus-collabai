@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { GitBranch, GitCommit, Lock, Users, Plus, CheckCircle2, Trash2 } from "lucide-react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { BranchNode } from "@/types";
 import { useDeleteBranch } from "@/hooks/useBranches";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 function getRelativeTime(dateString: string) {
   const date = new Date(dateString);
@@ -126,19 +128,23 @@ function BranchNodeCard({
   const createdDate = node.branch.createdAt || new Date().toISOString();
   const navigate = useNavigate();
   const deleteBranch = useDeleteBranch(chatId);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const handleDelete = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (window.confirm(`Are you sure you want to delete branch "${node.branch.name}"?`)) {
-      deleteBranch.mutate(node.branch._id, {
-        onSuccess: () => {
-          if (active) {
-            navigate(basePath);
-          }
-        },
-      });
-    }
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmDelete = () => {
+    deleteBranch.mutate(node.branch._id, {
+      onSuccess: () => {
+        if (active) {
+          navigate(basePath);
+        }
+      },
+    });
+    setShowDeleteConfirm(false);
   };
   
   return (
@@ -201,6 +207,16 @@ function BranchNodeCard({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Delete Branch"
+        message={`Are you sure you want to delete branch "${node.branch.name}"? All descendant sub-branches and messages will be removed.`}
+        confirmLabel="Delete Branch"
+        danger
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

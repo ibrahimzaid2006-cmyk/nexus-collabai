@@ -12,9 +12,11 @@ export async function getBranchTree(chatId: string, userId?: string) {
   if (userId) filter.createdBy = userId;
   const branches = await Branch.find(filter).sort({ createdAt: 1 }).lean();
 
+  const branchIdSet = new Set(branches.map((b) => String(b._id)));
   const byParent = new Map<string, typeof branches>();
   for (const b of branches) {
-    const key = b.parentBranchId ? String(b.parentBranchId) : "root";
+    const parentIdStr = b.parentBranchId ? String(b.parentBranchId) : null;
+    const key = parentIdStr && branchIdSet.has(parentIdStr) ? parentIdStr : "root";
     if (!byParent.has(key)) byParent.set(key, []);
     byParent.get(key)!.push(b);
   }

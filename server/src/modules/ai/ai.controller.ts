@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 import vm from "vm";
-import { exec } from "child_process";
+import { spawn } from "child_process";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
 import { assertChatAccess } from "../../middleware/workspaceAccess";
@@ -198,70 +198,223 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
   res.json({ result: text, query });
 });
 
-/** Code runner handler */
+/** Helper to validate URLs and prevent SSRF attacks */
+function validateImageUrl(urlStr: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(urlStr);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw ApiError.badRequest("Invalid URL protocol: only http and https are allowed");
+    }
+  } catch (e: any) {
+    if (e instanceof ApiError) throw e;
+    throw ApiError.badRequest("Invalid image URL");
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "169.254.169.254" ||
+    hostname.startsWith("10.") ||
+    hostname.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname) ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal")
+  ) {
+    throw ApiError.forbidden("Access to private or local network addresses is forbidden");
+  }
+
+  return parsed;
+}
+
+/** Code runner handler with strict process isolation and zero environment secret leakage */
 export const runCodeHandler = asyncHandler(async (req: Request, res: Response) => {
   const { language, code } = req.body as { language: "javascript" | "typescript" | "python"; code: string };
   const startTime = Date.now();
+  const MAX_OUTPUT_CHARS = 50000;
+
+  // Minimal environment with zero application secrets or database credentials
+  const safeEnv = {
+    PATH: process.env.PATH || "",
+    SYSTEMROOT: process.env.SYSTEMROOT || "",
+    TEMP: process.env.TEMP || "",
+    TMP: process.env.TMP || "",
+  };
 
   if (language === "javascript" || language === "typescript") {
-    const logs: string[] = [];
+    const runnerScript = `
+      const fs = require('fs');
+      const inputCode = fs.readFileSync(0, 'utf-8');
+      const logs = [];
+      const MAX_LOGS = 200;
+      const pushLog = (prefix, args) => {
+        if (logs.length < MAX_LOGS) {
+          const text = args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ');
+          logs.push(prefix ? prefix + ' ' + text : text);
+        } else if (logs.length === MAX_LOGS) {
+          logs.push('... [Log output truncated: exceeded 200 entries]');
+        }
+      };
+      console.log = (...args) => pushLog('', args);
+      console.error = (...args) => pushLog('[ERROR]', args);
+      console.warn = (...args) => pushLog('[WARN]', args);
+      console.info = (...args) => pushLog('[INFO]', args);
 
-    const customConsole = {
-      log: (...args: any[]) =>
-        logs.push(args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))).join(" ")),
-      error: (...args: any[]) =>
-        logs.push("[ERROR] " + args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))).join(" ")),
-      warn: (...args: any[]) =>
-        logs.push("[WARN] " + args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))).join(" ")),
-      info: (...args: any[]) =>
-        logs.push(args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))).join(" ")),
-    };
+      const Module = require('module');
+      const forbidden = ['child_process', 'fs', 'net', 'http', 'https', 'cluster', 'dgram', 'dns', 'tls', 'worker_threads'];
+      const origRequire = Module.prototype.require;
+      Module.prototype.require = function(mod) {
+        if (forbidden.includes(mod) || mod.startsWith('node:')) {
+          throw new Error('Access to module "' + mod + '" is disabled in sandbox');
+        }
+        return origRequire.apply(this, arguments);
+      };
+      delete process.mainModule;
+      delete process.binding;
 
-    const context = vm.createContext({
-      console: customConsole,
-      setTimeout,
-      clearTimeout,
-      Math,
-      Date,
-      JSON,
-      Array,
-      Object,
-      String,
-      Number,
-      Boolean,
-      RegExp,
-      Map,
-      Set,
-      Promise,
-    });
+      (async () => {
+        try {
+          const fn = new Function(inputCode);
+          let resVal = fn();
+          if (resVal && typeof resVal.then === 'function') {
+            resVal = await resVal;
+          }
+          if (resVal !== undefined && logs.length === 0) {
+            logs.push(typeof resVal === 'object' ? JSON.stringify(resVal, null, 2) : String(resVal));
+          }
+          process.stdout.write(JSON.stringify({ output: logs.join('\\n').slice(0, ${MAX_OUTPUT_CHARS}), error: null }));
+        } catch (err) {
+          process.stdout.write(JSON.stringify({ output: logs.join('\\n').slice(0, ${MAX_OUTPUT_CHARS}), error: err.message || String(err) }));
+        }
+      })();
+    `;
 
     try {
-      const script = new vm.Script(code);
-      const evalResult = script.runInContext(context, { timeout: 3000 });
-      if (evalResult !== undefined && logs.length === 0) {
-        logs.push(typeof evalResult === "object" ? JSON.stringify(evalResult, null, 2) : String(evalResult));
+      const child = spawn("node", ["-e", runnerScript], {
+        timeout: 3000,
+        env: safeEnv,
+      });
+
+      let stdout = "";
+      child.stdout.on("data", (d) => {
+        if (stdout.length < MAX_OUTPUT_CHARS) {
+          stdout += d.toString();
+        }
+      });
+
+      child.on("error", (err) => {
+        if (res.headersSent) return;
+        res.json({
+          output: "",
+          error: `Execution failed: ${err.message}`,
+          executionTimeMs: Date.now() - startTime,
+        });
+      });
+
+      child.on("close", (exitCode, signal) => {
+        if (res.headersSent) return;
+        if (signal === "SIGTERM") {
+          return res.json({
+            output: "",
+            error: "Code execution timed out after 3000ms",
+            executionTimeMs: Date.now() - startTime,
+          });
+        }
+
+        try {
+          const parsed = JSON.parse(stdout);
+          res.json({
+            output: parsed.output || (parsed.error ? "" : "Code executed successfully (no output)."),
+            error: parsed.error || undefined,
+            executionTimeMs: Date.now() - startTime,
+          });
+        } catch {
+          res.json({
+            output: stdout.slice(0, MAX_OUTPUT_CHARS) || (exitCode === 0 ? "Code executed successfully." : `Process exited with code ${exitCode}`),
+            error: exitCode !== 0 ? `Process exited with code ${exitCode}` : undefined,
+            executionTimeMs: Date.now() - startTime,
+          });
+        }
+      });
+
+      child.stdin.write(code);
+      child.stdin.end();
+    } catch (procErr: any) {
+      if (!res.headersSent) {
+        res.json({
+          output: "",
+          error: procErr?.message || "Failed to execute JavaScript process",
+          executionTimeMs: Date.now() - startTime,
+        });
       }
-      res.json({
-        output: logs.join("\n"),
-        executionTimeMs: Date.now() - startTime,
-      });
-    } catch (err: any) {
-      res.json({
-        output: logs.join("\n"),
-        error: err.message || String(err),
-        executionTimeMs: Date.now() - startTime,
-      });
     }
   } else {
     // Python runner
-    const escaped = code.replace(/"/g, '\\"');
-    exec(`python -c "${escaped}"`, { timeout: 3000 }, (error, stdout, stderr) => {
-      res.json({
-        output: stdout || stderr || (error ? error.message : "Code executed successfully (no output)."),
-        error: error ? error.message : undefined,
-        executionTimeMs: Date.now() - startTime,
+    try {
+      const pythonProc = spawn("python", ["-"], { timeout: 3000, env: safeEnv });
+      let stdout = "";
+      let stderr = "";
+
+      pythonProc.stdout.on("data", (data) => {
+        if (stdout.length < MAX_OUTPUT_CHARS) {
+          stdout += data.toString();
+          if (stdout.length >= MAX_OUTPUT_CHARS) {
+            stdout += "\n... [Output truncated: exceeded size limit]";
+            try {
+              pythonProc.kill();
+            } catch {
+              // process already exited
+            }
+          }
+        }
       });
-    });
+
+      pythonProc.stderr.on("data", (data) => {
+        if (stderr.length < MAX_OUTPUT_CHARS) {
+          stderr += data.toString();
+        }
+      });
+
+      pythonProc.on("error", (err) => {
+        if (res.headersSent) return;
+        res.json({
+          output: "",
+          error: `Python execution failed: ${err.message}. Ensure Python is installed and accessible in PATH.`,
+          executionTimeMs: Date.now() - startTime,
+        });
+      });
+
+      pythonProc.on("close", (exitCode, signal) => {
+        if (res.headersSent) return;
+        if (signal === "SIGTERM") {
+          return res.json({
+            output: "",
+            error: "Python execution timed out after 3000ms",
+            executionTimeMs: Date.now() - startTime,
+          });
+        }
+
+        res.json({
+          output: stdout || stderr || (exitCode === 0 ? "Code executed successfully (no output)." : `Process exited with code ${exitCode}`),
+          error: exitCode !== 0 && !stdout ? stderr || `Process exited with code ${exitCode}` : undefined,
+          executionTimeMs: Date.now() - startTime,
+        });
+      });
+
+      pythonProc.stdin.write(code);
+      pythonProc.stdin.end();
+    } catch (procErr: any) {
+      if (!res.headersSent) {
+        res.json({
+          output: "",
+          error: procErr?.message || "Failed to execute Python process",
+          executionTimeMs: Date.now() - startTime,
+        });
+      }
+    }
   }
 });
 
@@ -299,44 +452,66 @@ export const downloadProxyHandler = asyncHandler(async (req: Request, res: Respo
     return;
   }
 
-  // Validate URL protocol
-  try {
-    const parsed = new URL(imageUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      throw ApiError.badRequest("Invalid URL protocol");
+  // Safely follow redirects up to 3 hops, validating each destination URL against SSRF
+  let currentUrl = imageUrl;
+  let fetchRes: any;
+  for (let hop = 0; hop < 4; hop++) {
+    validateImageUrl(currentUrl);
+    fetchRes = await fetch(currentUrl, { redirect: "manual" });
+    if (fetchRes.status >= 300 && fetchRes.status < 400) {
+      const loc = fetchRes.headers.get("location");
+      if (!loc) {
+        throw ApiError.badRequest("Redirect response missing Location header");
+      }
+      currentUrl = new URL(loc, currentUrl).toString();
+      continue;
     }
-  } catch {
-    throw ApiError.badRequest("Invalid image URL");
+    break;
   }
 
-  try {
-    const fetchRes = await fetch(imageUrl);
-    if (!fetchRes.ok) {
-      throw ApiError.badRequest(`Failed to download image from source (${fetchRes.status})`);
-    }
-
-    const contentType = fetchRes.headers.get("content-type") || "image/png";
-    const arrayBuffer = await fetchRes.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    let ext = "png";
-    if (contentType.includes("jpeg") || contentType.includes("jpg")) ext = "jpg";
-    else if (contentType.includes("webp")) ext = "webp";
-    else if (contentType.includes("gif")) ext = "gif";
-    else if (contentType.includes("svg")) ext = "svg";
-
-    if (!cleanFilename.includes(".")) {
-      cleanFilename = `${cleanFilename}.${ext}`;
-    }
-
-    res.setHeader("Content-Disposition", `attachment; filename="${cleanFilename}"`);
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Content-Length", buffer.length);
-    res.setHeader("Cache-Control", "public, max-age=86400");
-    res.send(buffer);
-  } catch (err: any) {
-    if (err instanceof ApiError) throw err;
-    throw ApiError.internal(`Failed to download image: ${err?.message || "Unknown error"}`);
+  if (!fetchRes || !fetchRes.ok) {
+    throw ApiError.badRequest(`Failed to download image from source (${fetchRes?.status ?? "unknown"})`);
   }
+
+  const contentType = fetchRes.headers.get("content-type") || "image/png";
+  if (!contentType.toLowerCase().startsWith("image/")) {
+    throw ApiError.badRequest("Target URL is not an image");
+  }
+
+  const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
+  const contentLength = fetchRes.headers.get("content-length");
+  if (contentLength && parseInt(contentLength, 10) > MAX_DOWNLOAD_BYTES) {
+    throw ApiError.badRequest("Image file exceeds maximum allowable download size (15MB)");
+  }
+
+  // Stream chunks with running byte-counter limit to prevent memory exhaustion / zip bombs
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  if (fetchRes.body) {
+    for await (const chunk of fetchRes.body as any) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_DOWNLOAD_BYTES) {
+        throw ApiError.badRequest("Image file exceeds maximum allowable download size (15MB)");
+      }
+      chunks.push(buf);
+    }
+  }
+  const buffer = Buffer.concat(chunks);
+
+  let ext = "png";
+  if (contentType.includes("jpeg") || contentType.includes("jpg")) ext = "jpg";
+  else if (contentType.includes("webp")) ext = "webp";
+  else if (contentType.includes("gif")) ext = "gif";
+  else if (contentType.includes("svg")) ext = "svg";
+
+  if (!cleanFilename.includes(".")) {
+    cleanFilename = `${cleanFilename}.${ext}`;
+  }
+
+  res.setHeader("Content-Disposition", `attachment; filename="${cleanFilename}"`);
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Content-Length", buffer.length);
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.send(buffer);
 });
-

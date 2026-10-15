@@ -68,7 +68,29 @@ export const deleteBranch = asyncHandler(async (req: Request, res: Response) => 
   if (branch.createdBy.toString() !== req.userId) {
     throw ApiError.forbidden("Only the branch creator can delete it");
   }
-  await Branch.findByIdAndDelete(req.params.branchId);
-  await Message.deleteMany({ branchId: req.params.branchId });
+  const branchIdsToDelete = [String(branch._id)];
+  let currentParentIds = [String(branch._id)];
+
+  while (currentParentIds.length > 0) {
+    const children = await Branch.find({
+      chatId: branch.chatId,
+      parentBranchId: { $in: currentParentIds },
+    })
+      .select("_id")
+      .lean();
+    if (children.length === 0) break;
+    const childIds = children.map((c) => String(c._id));
+    branchIdsToDelete.push(...childIds);
+    currentParentIds = childIds;
+  }
+
+  await Branch.deleteMany({ chatId: branch.chatId, _id: { $in: branchIdsToDelete } });
+  await Message.deleteMany({ chatId: branch.chatId, branchId: { $in: branchIdsToDelete } });
+
+  getIO().to(`chat:${branch.chatId}`).emit("branch:deleted", {
+    branchId: String(branch._id),
+    deletedBranchIds: branchIdsToDelete,
+  });
+
   res.status(204).send();
 });

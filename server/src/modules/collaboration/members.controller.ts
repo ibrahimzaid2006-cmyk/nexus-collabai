@@ -19,18 +19,21 @@ export const listMembers = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateMemberRole = asyncHandler(async (req: Request, res: Response) => {
-  await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "admin");
+  const requesterMembership = await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "admin");
   const { role } = req.body as { role: "admin" | "member" };
 
-  const member = await WorkspaceMember.findOneAndUpdate(
-    { workspaceId: req.params.workspaceId, userId: req.params.userId },
-    { $set: { role } },
-    { new: true }
-  );
-  if (!member) throw ApiError.notFound("Member not found");
+  const target = await WorkspaceMember.findOne({ workspaceId: req.params.workspaceId, userId: req.params.userId });
+  if (!target) throw ApiError.notFound("Member not found");
+  if (target.role === "owner") throw ApiError.forbidden("Cannot modify the workspace owner's role");
+  if (target.role === "admin" && requesterMembership.role !== "owner") {
+    throw ApiError.forbidden("Only the workspace owner can modify an admin's role");
+  }
 
-  getIO().to(`workspace:${req.params.workspaceId}`).emit("member:updated", { member });
-  res.json({ member });
+  target.role = role;
+  await target.save();
+
+  getIO().to(`workspace:${req.params.workspaceId}`).emit("member:updated", { member: target });
+  res.json({ member: target });
 });
 
 export const removeMember = asyncHandler(async (req: Request, res: Response) => {
@@ -39,8 +42,8 @@ export const removeMember = asyncHandler(async (req: Request, res: Response) => 
   const target = await WorkspaceMember.findOne({ workspaceId: req.params.workspaceId, userId: req.params.userId });
   if (!target) throw ApiError.notFound("Member not found");
   if (target.role === "owner") throw ApiError.forbidden("Cannot remove the workspace owner");
-  if (target.userId.toString() === req.userId && requesterMembership.role !== "owner") {
-    // Admins can leave voluntarily; that's just this same call from themselves, which is fine.
+  if (target.role === "admin" && target.userId.toString() !== req.userId && requesterMembership.role !== "owner") {
+    throw ApiError.forbidden("Only the workspace owner can remove another administrator");
   }
 
   await WorkspaceMember.deleteOne({ _id: target._id });

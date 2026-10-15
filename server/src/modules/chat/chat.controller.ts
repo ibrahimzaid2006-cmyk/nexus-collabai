@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
-import { Chat, Message, Workspace, Branch } from "../../models";
+import { Chat, Message, Workspace, Branch, ConversationHealth } from "../../models";
 import { assertChatOwnership, assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import { sendMessageAndGenerateReply } from "./chat.service";
 import { getIO } from "../../sockets";
@@ -83,6 +83,8 @@ export const deleteChat = asyncHandler(async (req: Request, res: Response) => {
   await assertChatOwnership(req.params.chatId, req.userId as string);
   await Chat.findByIdAndDelete(req.params.chatId);
   await Message.deleteMany({ chatId: req.params.chatId });
+  await Branch.deleteMany({ chatId: req.params.chatId });
+  await ConversationHealth.deleteMany({ chatId: req.params.chatId });
   res.status(204).send();
 });
 

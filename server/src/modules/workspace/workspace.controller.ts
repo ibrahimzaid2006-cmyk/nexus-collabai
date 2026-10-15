@@ -2,7 +2,17 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
-import { Workspace, WorkspaceMember, WorkspaceContext } from "../../models";
+import {
+  Workspace,
+  WorkspaceMember,
+  WorkspaceContext,
+  Chat,
+  Message,
+  Branch,
+  ConversationHealth,
+  TeamMessage,
+  Invitation,
+} from "../../models";
 import { assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import { listWorkspacesForUser } from "./workspace.service";
 
@@ -44,8 +54,28 @@ export const updateWorkspace = asyncHandler(async (req: Request, res: Response) 
 
 export const deleteWorkspace = asyncHandler(async (req: Request, res: Response) => {
   await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "owner");
-  await Workspace.findByIdAndDelete(req.params.workspaceId);
-  await WorkspaceMember.deleteMany({ workspaceId: req.params.workspaceId });
-  await WorkspaceContext.deleteOne({ workspaceId: req.params.workspaceId });
+  const workspace = await Workspace.findById(req.params.workspaceId);
+  if (!workspace) throw ApiError.notFound("Workspace not found");
+  if (workspace.type === "personal") {
+    throw ApiError.badRequest("Personal workspaces cannot be deleted");
+  }
+
+  const workspaceId = req.params.workspaceId;
+  const chats = await Chat.find({ workspaceId }).select("_id").lean();
+  const chatIds = chats.map((c) => c._id);
+
+  if (chatIds.length > 0) {
+    await Message.deleteMany({ chatId: { $in: chatIds } });
+    await Branch.deleteMany({ chatId: { $in: chatIds } });
+    await ConversationHealth.deleteMany({ chatId: { $in: chatIds } });
+    await Chat.deleteMany({ _id: { $in: chatIds } });
+  }
+
+  await TeamMessage.deleteMany({ workspaceId });
+  await Invitation.deleteMany({ workspaceId });
+  await WorkspaceMember.deleteMany({ workspaceId });
+  await WorkspaceContext.deleteOne({ workspaceId });
+  await Workspace.findByIdAndDelete(workspaceId);
+
   res.status(204).send();
 });

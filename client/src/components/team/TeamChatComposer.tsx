@@ -123,6 +123,9 @@ export function TeamChatComposer({
       recognition.onerror = (event: any) => {
         if (event.error !== "no-speech" && event.error !== "aborted") {
           console.warn("Speech recognition error:", event.error);
+          if (event.error === "not-allowed") {
+            addNotification("Microphone permission was denied. Please allow microphone access in your browser settings.", "error");
+          }
         }
         stopListening(true);
       };
