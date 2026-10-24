@@ -1,9 +1,10 @@
 import ReactMarkdown from "react-markdown";
-import { GitBranch, User as UserIcon, Copy, Clock, Check } from "lucide-react";
+import { GitBranch, User as UserIcon, Copy, Clock, Check, Sparkles } from "lucide-react";
 import { Message } from "@/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { useState } from "react";
 import { ChatImageAttachment } from "@/components/image/ChatImageAttachment";
+import { CodeBlockWithRunner } from "./CodeBlockWithRunner";
 
 function formatMessageTime(dateString: string) {
   const date = new Date(dateString);
@@ -37,31 +38,42 @@ export function MessageBubble({
   }
 
   return (
-    <div className={`group flex gap-3 py-3 ${isUser ? "flex-row-reverse" : ""}`}>
+    <div className={`group flex gap-3 py-3 w-full ${isUser ? "flex-row-reverse" : ""}`}>
+      {/* Avatar */}
       <div className="mt-0.5 shrink-0">
         {isUser ? (
-          <Avatar name={userName ?? "You"} size={28} />
+          <Avatar name={userName ?? "Developer"} size={32} />
         ) : (
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-nebula-500 to-signal-500 text-white font-bold text-xs shadow-glow-nebula">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 text-white font-bold text-xs shadow-[0_0_14px_rgba(99,102,241,0.4)]">
             N
           </div>
         )}
       </div>
 
-      <div className={`flex max-w-[85%] flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}>
-        <div className="flex items-center gap-2 mb-0.5">
-          {!isUser && message.aiMetadata?.model && (
-            <span className="text-[10px] uppercase tracking-wider text-nebula-400 border border-nebula-500/30 bg-nebula-500/10 px-1.5 py-0.5 rounded">
-              {message.aiMetadata.model}
+      <div className={`flex max-w-[92%] sm:max-w-[85%] flex-col gap-1.5 ${isUser ? "items-end" : "items-start"}`}>
+        {/* Name and Model Badge */}
+        <div className="flex items-center gap-2 px-1">
+          <span className="text-xs font-medium text-ink-200">
+            {isUser ? (userName ? userName : "You") : "Nexus CollabAI"}
+          </span>
+          {!isUser && (
+            <span className="text-[10px] uppercase tracking-wider text-cyan-300 border border-cyan-500/30 bg-cyan-950/40 px-1.5 py-0.5 rounded font-mono">
+              {message.aiMetadata?.model === "openai/gpt-oss-20b"
+                ? "GPT OSS 20B"
+                : "Gemini 3.6 Flash"}
             </span>
           )}
+          <span className="text-[10px] text-ink-500">
+            {formatMessageTime(message.createdAt)}
+          </span>
         </div>
-        
+
+        {/* Message Bubble Card */}
         <div
-          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed relative ${
-            isUser 
-              ? "bg-gradient-to-br from-nebula-900/40 to-signal-900/40 border border-signal-700/50 text-ink-100 rounded-tr-sm" 
-              : "panel text-ink-100 rounded-tl-sm border-ink-700/50"
+          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed relative w-full ${
+            isUser
+              ? "bg-[#131927]/90 border border-indigo-500/30 text-white rounded-tr-sm shadow-lg"
+              : "bg-[#0b0f17]/90 border border-white/[0.08] text-ink-100 rounded-tl-sm shadow-xl hover:border-indigo-500/30 transition-colors"
           }`}
         >
           {message.attachments?.length > 0 && (
@@ -76,7 +88,8 @@ export function MessageBubble({
               ))}
             </div>
           )}
-          <div className="prose-invert prose-sm max-w-none [&_p]:m-0 [&_pre]:my-3 [&_pre]:rounded-xl [&_pre]:bg-ink-950 [&_pre]:border [&_pre]:border-ink-800 [&_pre]:p-4 [&_pre]:shadow-inner [&_code]:text-nebula-200 [&_pre_code]:text-ink-200">
+
+          <div className="prose-invert prose-sm max-w-none text-ink-100 [&_p]:my-1.5 [&_ul]:my-2 [&_ol]:my-2 [&_li]:my-0.5 [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white">
             <ReactMarkdown
               components={{
                 img: ({ src, alt }) =>
@@ -89,6 +102,26 @@ export function MessageBubble({
                       />
                     </div>
                   ) : null,
+                code({ node, inline, className, children, ...props }: any) {
+                  const match = /language-(\w+)/.exec(className || "");
+                  const codeString = String(children).replace(/\n$/, "");
+                  if (!inline && (match || codeString.includes("\n"))) {
+                    return (
+                      <CodeBlockWithRunner
+                        language={match ? match[1] : "typescript"}
+                        code={codeString}
+                      />
+                    );
+                  }
+                  return (
+                    <code
+                      className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-cyan-300 text-xs"
+                      {...props}
+                    >
+                      {children}
+                    </code>
+                  );
+                },
               }}
             >
               {message.content}
@@ -96,32 +129,27 @@ export function MessageBubble({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 mt-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-          <span className="flex items-center gap-1 text-[11px] text-ink-500">
-            <Clock className="h-3 w-3" />
-            {formatMessageTime(message.createdAt)}
-          </span>
-          
-          <div className="flex items-center gap-2">
+        {/* Action Buttons (Copy, Fork) */}
+        <div className="flex items-center gap-3 px-1 mt-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
+          <button
+            className="flex items-center gap-1 text-[11px] text-ink-400 hover:text-cyan-300 transition-colors"
+            onClick={handleCopy}
+            title="Copy message"
+          >
+            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            <span>{copied ? "Copied" : "Copy"}</span>
+          </button>
+
+          {onFork && (
             <button
-              className="flex items-center gap-1 text-[11px] text-ink-500 hover:text-ink-200 transition-colors"
-              onClick={handleCopy}
-              title="Copy message"
+              className="flex items-center gap-1 text-[11px] text-ink-400 hover:text-cyan-300 transition-colors"
+              onClick={() => onFork(message)}
+              title="Branch from this message"
             >
-              {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-              {copied ? "Copied" : "Copy"}
+              <GitBranch className="h-3 w-3 text-cyan-400" />
+              <span>Branch</span>
             </button>
-            
-            {onFork && (
-              <button
-                className="flex items-center gap-1 text-[11px] text-ink-500 hover:text-branch transition-colors"
-                onClick={() => onFork(message)}
-                title="Branch from here"
-              >
-                <GitBranch className="h-3 w-3" /> Fork
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -131,3 +159,4 @@ export function MessageBubble({
 export function MessageBubbleIcon() {
   return <UserIcon className="h-4 w-4" />;
 }
+

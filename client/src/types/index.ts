@@ -24,6 +24,7 @@ export interface Workspace {
   type: WorkspaceType;
   description?: string;
   myRole?: WorkspaceRole;
+  memberCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -167,6 +168,15 @@ export interface OptimizationSummary {
   optimizedAt?: string;
 }
 
+export interface WorkspaceAlignmentFinding {
+  score: number;
+  status: "Aligned" | "Partially Aligned" | "Divergent" | "Not Applicable";
+  explanation: string;
+  ownerGuidelinesFound: boolean;
+  missingOwnerRequirements: string[];
+  conflictsWithOwnerDirectives: string[];
+}
+
 export interface HealthMetrics {
   goalClarity: {
     score: number;
@@ -180,6 +190,7 @@ export interface HealthMetrics {
     status: string;
     explanation: string;
   };
+  workspaceAlignment?: WorkspaceAlignmentFinding;
   repetitionCount: number;
   conflictCount: number;
   unresolvedCount: number;

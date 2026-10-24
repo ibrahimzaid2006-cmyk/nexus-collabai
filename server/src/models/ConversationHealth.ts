@@ -8,6 +8,15 @@ export interface IContradiction {
   explanation: string;
 }
 
+export interface IWorkspaceAlignment {
+  score: number;
+  status: "Aligned" | "Partially Aligned" | "Divergent" | "Not Applicable";
+  explanation: string;
+  ownerGuidelinesFound: boolean;
+  missingOwnerRequirements: string[];
+  conflictsWithOwnerDirectives: string[];
+}
+
 export interface IRepeatedTopic {
   id: string;
   topic: string;
@@ -51,6 +60,7 @@ export interface IConversationHealth extends Document {
       status: "Robust" | "Sufficient" | "Sparse" | "Insufficient data";
       explanation: string;
     };
+    workspaceAlignment?: IWorkspaceAlignment;
     repetitionCount: number;
     conflictCount: number;
     unresolvedCount: number;
@@ -82,6 +92,14 @@ const conversationHealthSchema = new Schema<IConversationHealth>(
         score: { type: Number, required: true },
         status: { type: String, required: true },
         explanation: { type: String, default: "" },
+      },
+      workspaceAlignment: {
+        score: { type: Number, default: 100 },
+        status: { type: String, default: "Not Applicable" },
+        explanation: { type: String, default: "" },
+        ownerGuidelinesFound: { type: Boolean, default: false },
+        missingOwnerRequirements: [{ type: String }],
+        conflictsWithOwnerDirectives: [{ type: String }],
       },
       repetitionCount: { type: Number, default: 0 },
       conflictCount: { type: Number, default: 0 },

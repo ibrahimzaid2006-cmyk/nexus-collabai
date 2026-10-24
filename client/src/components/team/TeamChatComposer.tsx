@@ -225,7 +225,7 @@ export function TeamChatComposer({
   const hasNexusMention = /(?:^|\s)@Nexus(?:\s|$)/i.test(text);
 
   return (
-    <div className="border-t border-ink-800/80 bg-ink-950/70 p-3 sm:p-4 backdrop-blur-xl">
+    <div className="border-t border-white/[0.08] bg-[#080b11]/90 p-3 sm:p-4 backdrop-blur-xl">
       <div className="mx-auto max-w-4xl">
         {/* Attachment Previews */}
         {attachments.length > 0 && (
@@ -233,13 +233,13 @@ export function TeamChatComposer({
             {attachments.map((att, i) => (
               <div
                 key={att.publicId}
-                className="relative overflow-hidden rounded-lg border border-ink-700 bg-ink-900 group"
+                className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-[#0c1017] group"
               >
                 <img src={att.url} alt="attachment" className="h-16 w-16 object-cover" />
                 <button
                   type="button"
                   onClick={() => removeAttachment(i)}
-                  className="absolute right-1 top-1 rounded-full bg-ink-950/80 p-0.5 text-ink-300 hover:text-white"
+                  className="absolute right-1 top-1 rounded-full bg-black/80 p-0.5 text-ink-300 hover:text-white"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -251,34 +251,34 @@ export function TeamChatComposer({
         {/* Input box container */}
         <form
           onSubmit={handleSubmit}
-          className="relative rounded-2xl border border-ink-800/80 bg-ink-900/60 transition-all focus-within:border-nebula-500/60 focus-within:shadow-glow-subtle"
+          className="relative rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 transition-all focus-within:border-cyan-500/50 focus-within:shadow-[0_0_12px_rgba(6,182,212,0.25)]"
         >
           {/* Quick Helper Bar */}
-          <div className="flex items-center justify-between border-b border-ink-800/40 px-3 py-1.5 text-xs text-ink-400">
+          <div className="flex items-center justify-between border-b border-white/[0.04] px-3 py-1.5 text-xs text-ink-400">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleInsertNexus}
                 className={`flex items-center gap-1.5 rounded-md px-2 py-1 transition-all ${
                   hasNexusMention
-                    ? "bg-nebula-500/20 text-nebula-300 border border-nebula-500/40 font-medium"
-                    : "bg-ink-800/50 hover:bg-ink-800 text-ink-300 hover:text-white border border-transparent"
+                    ? "bg-purple-500/20 text-purple-300 border border-purple-500/40 font-medium"
+                    : "bg-white/[0.04] hover:bg-white/[0.08] text-ink-300 hover:text-white border border-transparent"
                 }`}
                 title="Mention @Nexus to ask the AI teammate a question"
               >
-                <Sparkles className="h-3 w-3 text-nebula-400" />
+                <Sparkles className="h-3 w-3 text-purple-400" />
                 <span>Ask AI (@Nexus)</span>
               </button>
               {hasNexusMention && (
-                <span className="text-[11px] text-nebula-400">
+                <span className="text-[11px] text-purple-400">
                   ⚡ Nexus will answer in the chat
                 </span>
               )}
             </div>
 
             <div className="text-[11px] text-ink-500 hidden sm:block">
-              Press <kbd className="rounded bg-ink-800 px-1 py-0.5 text-[10px] text-ink-400">Enter</kbd> to send,{" "}
-              <kbd className="rounded bg-ink-800 px-1 py-0.5 text-[10px] text-ink-400">Shift+Enter</kbd> for new line
+              Press <kbd className="rounded bg-white/[0.08] px-1 py-0.5 text-[10px] text-ink-400">Enter</kbd> to send,{" "}
+              <kbd className="rounded bg-white/[0.08] px-1 py-0.5 text-[10px] text-ink-400">Shift+Enter</kbd> for new line
             </div>
           </div>
 
@@ -293,11 +293,7 @@ export function TeamChatComposer({
               e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
             }}
             onKeyDown={handleKeyDown}
-            placeholder={
-              hasNexusMention
-                ? "Ask Nexus anything about this workspace or project..."
-                : "Message team, or type @Nexus to ask the AI teammate..."
-            }
+            placeholder="Message team lounge... [Shift+Enter for new line]"
             disabled={disabled}
             rows={1}
             className="w-full resize-none bg-transparent px-4 py-3 text-sm text-ink-100 placeholder-ink-500 focus:outline-none"
@@ -318,7 +314,7 @@ export function TeamChatComposer({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={upload.isPending || disabled}
-                className="btn-ghost p-1.5 text-ink-400 hover:text-ink-200"
+                className="p-1.5 rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04] transition-colors"
                 title="Attach an image"
               >
                 {upload.isPending ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
@@ -328,10 +324,10 @@ export function TeamChatComposer({
                 type="button"
                 onClick={toggleListening}
                 disabled={disabled}
-                className={`btn-ghost p-1.5 transition-colors ${
+                className={`p-1.5 rounded-lg transition-colors ${
                   isListening
-                    ? "text-red-400 animate-pulse bg-red-500/10 rounded-lg"
-                    : "text-ink-400 hover:text-ink-200"
+                    ? "text-red-400 animate-pulse bg-red-500/10"
+                    : "text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04]"
                 }`}
                 title={isListening ? "Stop voice input" : "Speak with microphone"}
               >
@@ -343,19 +339,13 @@ export function TeamChatComposer({
               <button
                 type="submit"
                 disabled={(!text.trim() && attachments.length === 0) || sending || disabled}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
-                  hasNexusMention
-                    ? "bg-gradient-to-r from-nebula-500 to-signal-500 text-white shadow-glow-nebula hover:brightness-110 disabled:opacity-50"
-                    : "bg-signal-500 text-white hover:bg-signal-600 disabled:opacity-40"
-                }`}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 text-white shadow-[0_0_12px_rgba(99,102,241,0.5)] transition-all disabled:opacity-40 cursor-pointer"
+                title="Send message"
               >
                 {sending ? (
                   <Spinner className="h-3.5 w-3.5" />
                 ) : (
-                  <>
-                    <span>Send</span>
-                    <Send className="h-3.5 w-3.5" />
-                  </>
+                  <Send className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>

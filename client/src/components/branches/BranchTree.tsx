@@ -33,78 +33,77 @@ export function BranchTree({
   const isMainActive = !activeBranchId;
 
   return (
-    <div className="flex flex-col p-4 w-full h-full bg-ink-950/30 overflow-y-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-sm font-semibold text-ink-200 flex items-center gap-2">
-          <GitBranch className="h-4 w-4 text-branch" /> Conversation Branches
-        </h2>
+    <div className="flex flex-col p-3 w-full h-full bg-[#0a0d14]/70 overflow-y-auto select-none">
+      {/* Visual Header */}
+      <div className="flex items-center justify-between mb-3 px-1">
+        <div className="flex items-center gap-2">
+          <div className="flex h-5 w-5 items-center justify-center rounded bg-cyan-500/20 text-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.4)]">
+            <GitBranch className="h-3 w-3" />
+          </div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-200">
+            Visual Branch Tree
+          </h2>
+        </div>
         {onCreateBranch && (
           <button
             onClick={onCreateBranch}
-            className="flex items-center gap-1 text-xs text-branch hover:text-branch-300 hover:bg-branch/10 px-2 py-1 rounded transition"
+            className="flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2 py-0.5 text-[11px] font-medium text-cyan-300 hover:border-cyan-400 hover:bg-cyan-900/40 transition shadow-[0_0_8px_rgba(6,182,212,0.2)]"
             title="Create new branch"
           >
-            <Plus className="h-3.5 w-3.5" /> New
+            <Plus className="h-3 w-3" /> New Branch
           </button>
         )}
       </div>
 
-      <div className="relative flex flex-col gap-4">
-        {/* Main Branch */}
+      {/* Futuristic Graph Node Layout */}
+      <div className="relative flex flex-col gap-2.5 p-2 rounded-xl border border-white/[0.06] bg-[#07090e]/80">
+        {/* Main Branch Node */}
         <Link
           to={basePath}
-          className={`panel flex items-center justify-between p-4 rounded-xl transition-all border ${
-            isMainActive 
-              ? "border-signal-500/50 bg-signal-900/20 shadow-glow-signal" 
-              : "border-ink-800 hover:border-ink-600 hover:bg-ink-900/50"
+          className={`group flex items-center justify-between px-3 py-2 rounded-lg transition-all border ${
+            isMainActive
+              ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50"
+              : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white"
           }`}
         >
-          <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-lg ${isMainActive ? "bg-signal-500/20 text-signal-400" : "bg-ink-800 text-ink-400"}`}>
-              <GitCommit className="h-5 w-5" />
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`p-1 rounded-md ${
+                isMainActive ? "bg-cyan-500/30 text-cyan-300" : "bg-white/[0.05] text-ink-400"
+              }`}
+            >
+              <GitCommit className="h-3.5 w-3.5" />
             </div>
             <div>
-              <h3 className={`font-medium ${isMainActive ? "text-signal-100" : "text-ink-200"}`}>Main Branch</h3>
-              <p className="text-xs text-ink-500">Original conversation thread</p>
+              <span className="font-mono text-xs font-medium tracking-tight">main</span>
+              <p className="text-[10px] text-ink-500">Root thread</p>
             </div>
           </div>
           {isMainActive && (
-            <span className="flex items-center gap-1 text-xs font-medium text-signal-400 bg-signal-900/50 px-2 py-1 rounded-md border border-signal-700/50">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Current
+            <span className="flex items-center gap-1 text-[10px] font-mono text-cyan-300 bg-cyan-900/60 px-1.5 py-0.5 rounded border border-cyan-500/40">
+              <CheckCircle2 className="h-3 w-3" /> active
             </span>
           )}
         </Link>
 
-        {/* Tree container */}
-        <div className="relative ml-6 pl-6 border-l-2 border-ink-800/80 mt-2 pb-4">
+        {/* Tree Container with Neon Cyan Connecting Vector */}
+        <div className="relative ml-4 pl-4 border-l-2 border-cyan-500/30 space-y-2 mt-1">
           {nodes.length > 0 ? (
-            <div className="flex flex-col gap-4">
-              {nodes.map((node) => (
-                <BranchNodeCard
-                  key={node.branch._id}
-                  node={node}
-                  basePath={basePath}
-                  activeBranchId={activeBranchId}
-                  depth={0}
-                  chatId={chatId}
-                />
-              ))}
-            </div>
+            nodes.map((node) => (
+              <BranchNodeCard
+                key={node.branch._id}
+                node={node}
+                basePath={basePath}
+                activeBranchId={activeBranchId}
+                depth={0}
+                chatId={chatId}
+              />
+            ))
           ) : (
-            <p className="text-sm text-ink-500 py-4 italic">No branches yet. Fork a message to start.</p>
+            <p className="text-[11px] text-ink-500 py-2 italic">
+              No sub-branches. Click "New Branch" to fork conversation.
+            </p>
           )}
-
-          {/* Connect to Create Button */}
-          <div className="absolute left-[-2px] bottom-6 w-6 h-0.5 bg-ink-800/80"></div>
-          
-          <button
-            onClick={onCreateBranch}
-            className="panel w-full flex flex-col items-center justify-center p-4 rounded-xl mt-4 border border-dashed border-branch/40 hover:border-branch hover:bg-branch/5 transition-all text-branch group relative overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-branch/0 via-branch/5 to-branch/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
-            <Plus className="h-6 w-6 mb-1 opacity-70 group-hover:opacity-100 transition-opacity" />
-            <span className="text-sm font-medium">Create New Branch</span>
-          </button>
         </div>
       </div>
     </div>
@@ -150,14 +149,14 @@ function BranchNodeCard({
   return (
     <div className="relative group/card">
       {/* Horizontal connector line */}
-      <div className="absolute left-[-24px] top-1/2 w-6 h-0.5 bg-ink-800/80 -translate-y-1/2"></div>
+      <div className="absolute left-[-24px] top-1/2 w-6 h-0.5 bg-cyan-500/30 -translate-y-1/2"></div>
       
       <Link
         to={`${basePath}/branch/${node.branch._id}`}
         className={`panel flex items-center justify-between p-3 rounded-lg transition-all border ${
           active 
-            ? "border-branch/60 bg-branch/10 shadow-glow-branch" 
-            : "border-ink-800 hover:border-ink-600 hover:bg-ink-900/50"
+            ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50" 
+            : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white"
         }`}
       >
         <div className="flex items-center gap-3 overflow-hidden">
@@ -194,7 +193,7 @@ function BranchNodeCard({
       </Link>
       
       {node.children.length > 0 && (
-        <div className="relative ml-4 pl-5 border-l-2 border-ink-800/80 mt-3 pt-1 pb-1 flex flex-col gap-3">
+        <div className="relative ml-4 pl-5 border-l-2 border-cyan-500/30 mt-3 pt-1 pb-1 flex flex-col gap-3">
           {node.children.map((child) => (
             <BranchNodeCard
               key={child.branch._id}

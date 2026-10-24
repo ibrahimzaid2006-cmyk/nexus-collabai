@@ -9,6 +9,8 @@ interface UIState {
   toggleContextPanel: () => void;
   activeSection: "personal" | "collab";
   setActiveSection: (s: "personal" | "collab") => void;
+  selectedModel: string;
+  setSelectedModel: (m: string) => void;
   notifications: Array<{ id: string; message: string; type: "success" | "error" | "info" }>;
   addNotification: (message: string, type?: "success" | "error" | "info") => void;
   removeNotification: (id: string) => void;
@@ -19,10 +21,12 @@ export const useUIStore = create<UIState>((set) => ({
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   activeBranchId: null,
   setActiveBranchId: (id) => set({ activeBranchId: id }),
-  contextPanelOpen: false,
+  contextPanelOpen: true,
   toggleContextPanel: () => set((s) => ({ contextPanelOpen: !s.contextPanelOpen })),
   activeSection: "personal",
   setActiveSection: (s) => set({ activeSection: s }),
+  selectedModel: "gemini-3.6-flash",
+  setSelectedModel: (m) => set({ selectedModel: m }),
   notifications: [],
   addNotification: (message, type = "info") => {
     const id = Math.random().toString(36).substring(2, 9);

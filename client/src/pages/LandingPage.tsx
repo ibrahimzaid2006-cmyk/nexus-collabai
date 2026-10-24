@@ -1,102 +1,242 @@
-import { Link } from "react-router-dom";
-import { GitBranch, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Sparkles } from "lucide-react";
 import { Starfield } from "@/components/layout/Starfield";
 
 const FEATURES = [
   {
-    icon: MessagesSquare,
     title: "Personal & shared chats",
     body: "Keep a private workspace for your own thinking, and open a collaborative one when the team needs to reason together.",
   },
   {
-    icon: GitBranch,
     title: "Branch without breaking anything",
     body: "Fork a conversation at any message to chase an idea. The main thread stays untouched the whole time.",
   },
   {
-    icon: Users,
     title: "Real teamwork, not turn-taking",
     body: "Invite teammates, see who's online, watch responses land live — the same conversation, everyone present.",
   },
   {
-    icon: Sparkles,
     title: "Prompt help built in",
     body: "Turn a rough idea into a well-formed prompt in one click, then send it straight into the conversation.",
   },
 ];
 
-export function LandingPage() {
-  return (
-    <div className="min-h-screen">
-      <Starfield />
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <span className="brand-text text-lg tracking-tight">Nexus CollabAI</span>
-        <div className="flex items-center gap-3">
-          <Link to="/login" className="btn-ghost">
-            Sign in
-          </Link>
-          <Link to="/login" className="btn-primary">
-            Get started
-          </Link>
-        </div>
-      </nav>
+const STARTER_PROMPTS = [
+  "Explain Redis token caching",
+  "Build a React 19 server action",
+  "Debug async Python loop",
+];
 
-      <header className="relative mx-auto flex max-w-6xl flex-col items-start gap-6 overflow-hidden px-6 pb-24 pt-16 md:pt-24">
-        <BranchSignature />
-        <h1 className="max-w-2xl font-display text-4xl leading-[1.1] text-ink-50 md:text-6xl">
-          One conversation.
-          <br />
-          Every direction it could go.
-        </h1>
-        <p className="max-w-xl text-base text-ink-300 md:text-lg">
-          Nexus CollabAI is where you and your team think out loud with an AI — together, in the open, or
-          quietly forked off into your own line of thought when you need the room.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/login" className="btn-primary px-6 py-3 text-base">
-            Sign in with Google
-          </Link>
-          <Link to="/guest" className="btn-secondary px-6 py-3 text-base">
-            Continue as guest
-          </Link>
+export function LandingPage() {
+  const navigate = useNavigate();
+
+  const handleSelectStarterPrompt = (prompt: string) => {
+    navigate(`/guest?prompt=${encodeURIComponent(prompt)}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#080b11] text-ink-100 flex flex-col justify-between relative overflow-x-hidden selection:bg-indigo-500/30 selection:text-white">
+      <Starfield />
+
+      {/* Top Navbar matching Reference Screenshot 1 */}
+      <div className="w-full px-4 sm:px-6 pt-5 sm:pt-6 z-20">
+        <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 sm:px-6 py-2.5 rounded-2xl border border-white/[0.08] bg-[#0c1017]/80 backdrop-blur-xl shadow-xl">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-indigo-400" />
+            <span className="font-display text-sm font-semibold text-white tracking-tight">Nexus CollabAI</span>
+          </div>
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              to="/login"
+              className="px-4 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-ink-200 hover:text-white hover:bg-white/[0.06] transition-colors"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/login"
+              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-xs font-semibold text-white shadow-[0_0_15px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(99,102,241,0.6)] transition-all"
+            >
+              Get started
+            </Link>
+          </div>
+        </nav>
+      </div>
+
+      {/* Hero Section with Symmetrical Branching Curves matching Reference Screenshot 1 */}
+      <header className="relative w-full max-w-[1400px] mx-auto flex items-center justify-between px-2 sm:px-4 pt-6 sm:pt-8 pb-8 sm:pb-10 z-10">
+        {/* Left Branching Graphic */}
+        <div className="hidden lg:flex flex-1 items-center justify-end pr-3 select-none pointer-events-none relative h-36">
+          <svg className="w-full h-full overflow-visible" viewBox="0 0 350 120" fill="none" preserveAspectRatio="none">
+            <defs>
+              <filter id="glow-cyan-left" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#06b6d4" floodOpacity="0.8" />
+              </filter>
+              <filter id="glow-purple-left" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#8b5cf6" floodOpacity="0.8" />
+              </filter>
+            </defs>
+            {/* Top Cyan Trail */}
+            <path
+              d="M 0 20 C 180 20, 260 60, 350 60"
+              stroke="#06b6d4"
+              strokeWidth="2.5"
+              strokeOpacity="0.9"
+              filter="url(#glow-cyan-left)"
+            />
+            {/* Middle Teal/Cyan Trail */}
+            <path
+              d="M 0 60 C 160 60, 240 60, 350 60"
+              stroke="#22d3ee"
+              strokeWidth="2"
+              strokeOpacity="0.8"
+            />
+            {/* Bottom Violet Trail */}
+            <path
+              d="M 0 100 C 180 100, 260 60, 350 60"
+              stroke="#8b5cf6"
+              strokeWidth="2.5"
+              strokeOpacity="0.9"
+              filter="url(#glow-purple-left)"
+            />
+          </svg>
+          <div className="absolute right-0 flex items-center gap-1.5 px-3 py-1 rounded-full border border-cyan-500/40 bg-[#0d1424] text-xs font-medium text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.35)]">
+            <Sparkles className="h-3 w-3 text-cyan-400" />
+            <span>Prompt</span>
+          </div>
+        </div>
+
+        {/* Center Hero Content */}
+        <div className="w-full max-w-2xl mx-auto flex flex-col items-center text-center px-4 shrink-0">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-[50px] font-bold tracking-tight text-white leading-[1.12] mb-3.5 sm:mb-4">
+            One conversation.
+            <br />
+            <span className="bg-gradient-to-r from-cyan-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
+              Every direction it could go.
+            </span>
+          </h1>
+          <p className="max-w-xl text-xs sm:text-[13px] text-ink-300 leading-relaxed mb-6 sm:mb-7">
+            Nexus CollabAI is where you and your team think out loud with an AI — together, in the open, or quietly forked off into your own line of thought when you need the room.
+          </p>
+
+          {/* CTA Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/login"
+              className="flex items-center gap-2.5 px-5 sm:px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-xs sm:text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.5)] hover:shadow-[0_0_28px_rgba(99,102,241,0.7)] transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            >
+              {/* Google 4-Color Icon */}
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                />
+              </svg>
+              <span>Sign in with Google</span>
+            </Link>
+
+            <Link
+              to="/guest"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/[0.1] bg-[#0c1017]/90 text-xs sm:text-sm font-medium text-ink-200 hover:text-white hover:bg-white/[0.06] hover:border-white/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
+              <span>Continue as guest</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Right Branching Graphic */}
+        <div className="hidden lg:flex flex-1 items-center justify-start pl-3 select-none pointer-events-none relative h-36">
+          <svg className="w-full h-full overflow-visible" viewBox="0 0 350 120" fill="none" preserveAspectRatio="none">
+            <defs>
+              <filter id="glow-cyan-right" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#06b6d4" floodOpacity="0.8" />
+              </filter>
+              <filter id="glow-purple-right" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#a855f7" floodOpacity="0.8" />
+              </filter>
+            </defs>
+            {/* Top Cyan Trail */}
+            <path
+              d="M 0 60 C 90 60, 170 20, 350 20"
+              stroke="#22d3ee"
+              strokeWidth="2.5"
+              strokeOpacity="0.9"
+              filter="url(#glow-cyan-right)"
+            />
+            {/* Middle Purple Trail */}
+            <path
+              d="M 0 60 C 90 60, 180 60, 350 60"
+              stroke="#a855f7"
+              strokeWidth="2"
+              strokeOpacity="0.8"
+              filter="url(#glow-purple-right)"
+            />
+            {/* Bottom Cyan Trail */}
+            <path
+              d="M 0 60 C 90 60, 170 100, 350 100"
+              stroke="#06b6d4"
+              strokeWidth="2.5"
+              strokeOpacity="0.9"
+              filter="url(#glow-cyan-right)"
+            />
+          </svg>
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="grid gap-6 md:grid-cols-2">
+      {/* Core Features 4-Grid matching Reference Screenshot 1 */}
+      <section className="mx-auto w-full max-w-5xl px-4 sm:px-6 pb-6 z-10">
+        <div className="mb-3">
+          <h2 className="text-sm font-semibold text-white tracking-tight">Core Features</h2>
+        </div>
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
-            <div key={f.title} className="panel p-6 border-ink-800 bg-ink-900/60 backdrop-blur-sm transition-all duration-300 hover:shadow-glow hover:-translate-y-1 hover:border-signal-500/50 cursor-default group">
-              <f.icon className="mb-4 h-6 w-6 text-signal-soft transition-transform group-hover:scale-110 group-hover:text-signal" />
-              <h3 className="mb-2 font-display text-lg text-ink-100 group-hover:text-white transition-colors">{f.title}</h3>
-              <p className="text-sm leading-relaxed text-ink-400 group-hover:text-ink-300 transition-colors">{f.body}</p>
+            <div
+              key={f.title}
+              className="rounded-2xl border border-white/[0.08] bg-[#0c1017]/80 p-4 sm:p-5 shadow-xl backdrop-blur-xl transition-all duration-300 hover:border-indigo-500/30 hover:bg-[#0c1017]"
+            >
+              <h3 className="mb-2 text-xs sm:text-[13px] font-semibold text-white tracking-tight">{f.title}</h3>
+              <p className="text-[11px] leading-relaxed text-ink-400">{f.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <footer className="border-t border-ink-800 py-8 text-center text-xs text-ink-500">
-        Nexus CollabAI — built as a full-stack collaborative AI platform.
-      </footer>
-    </div>
-  );
-}
+      {/* Guest Mode Quick AI Chat Floating Inset Card matching Reference Screenshot 1 */}
+      <section className="mx-auto w-full max-w-xl px-4 sm:px-6 pb-8 z-10">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs sm:text-sm font-semibold text-white">Guest Mode Quick AI Chat</span>
+            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium text-cyan-300 bg-cyan-950/50 border border-cyan-500/30">
+              <Sparkles className="h-3 w-3 text-cyan-400" />
+              <span>Gemini 3.6 Flash</span>
+            </span>
+          </div>
 
-/** The page's signature element: a literal branching line, since forking a
- * conversation without disturbing the original is the product's core idea. */
-function BranchSignature() {
-  return (
-    <svg
-      viewBox="0 0 600 160"
-      className="pointer-events-none absolute -right-16 -top-6 hidden w-[560px] opacity-70 md:block"
-      aria-hidden="true"
-    >
-      <path d="M0 40 H220" stroke="#6C7CFF" strokeWidth="2" fill="none" />
-      <circle cx="220" cy="40" r="4" fill="#6C7CFF" />
-      <path d="M220 40 C 280 40, 300 40, 340 20 H 560" stroke="#A855F7" strokeWidth="2" fill="none" />
-      <path d="M220 40 C 280 40, 300 40, 340 80 H 520" stroke="#F472B6" strokeWidth="2" fill="none" opacity="0.5" />
-      <path d="M340 80 C 380 80, 390 80, 420 110 H 560" stroke="#F472B6" strokeWidth="2" fill="none" opacity="0.3" />
-      <circle cx="340" cy="20" r="3" fill="#A855F7" />
-      <circle cx="340" cy="80" r="3" fill="#F472B6" opacity="0.6" />
-    </svg>
+          <div className="flex flex-wrap items-center gap-2">
+            {STARTER_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                onClick={() => handleSelectStarterPrompt(prompt)}
+                className="px-3.5 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] hover:border-cyan-500/40 text-xs text-ink-300 hover:text-white transition-all text-left cursor-pointer"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

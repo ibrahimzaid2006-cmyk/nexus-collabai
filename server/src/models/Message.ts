@@ -54,6 +54,7 @@ const messageSchema = new Schema<IMessage>({
 
 messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ branchId: 1, createdAt: 1 });
+messageSchema.index({ chatId: 1, branchId: 1, createdAt: 1 });
 messageSchema.index({ senderId: 1 });
 
 export const Message = model<IMessage>("Message", messageSchema);

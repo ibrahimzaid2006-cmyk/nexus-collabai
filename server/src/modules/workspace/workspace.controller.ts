@@ -39,9 +39,10 @@ export const listWorkspaces = asyncHandler(async (req: Request, res: Response) =
 
 export const getWorkspace = asyncHandler(async (req: Request, res: Response) => {
   const membership = await assertWorkspaceAccess(req.params.workspaceId, req.userId as string);
-  const workspace = await Workspace.findById(req.params.workspaceId);
+  const workspace = await Workspace.findById(req.params.workspaceId).lean();
   if (!workspace) throw ApiError.notFound("Workspace not found");
-  res.json({ workspace, myRole: membership.role });
+  const memberCount = await WorkspaceMember.countDocuments({ workspaceId: req.params.workspaceId });
+  res.json({ workspace: { ...workspace, memberCount }, myRole: membership.role });
 });
 
 export const updateWorkspace = asyncHandler(async (req: Request, res: Response) => {

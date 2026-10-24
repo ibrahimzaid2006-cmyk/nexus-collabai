@@ -162,11 +162,11 @@ export function ImageViewerModal({
       aria-modal="true"
     >
       <div
-        className="relative flex flex-col max-h-[92vh] w-full max-w-5xl rounded-2xl border border-ink-700/80 bg-ink-950 shadow-2xl overflow-hidden"
+        className="relative flex flex-col max-h-[92vh] w-full max-w-5xl rounded-2xl border border-white/[0.08] bg-[#0c1017] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-ink-800/80 px-5 py-3.5 bg-ink-900/60 backdrop-blur-md">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5 bg-[#0c1017]/90 backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-nebula-500/20 text-nebula-400">
               <Sparkles className="h-4 w-4" />
@@ -238,7 +238,7 @@ export function ImageViewerModal({
           </div>
 
           {/* Floating Zoom Controls */}
-          <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-xl bg-ink-900/90 border border-ink-800/80 p-1 shadow-lg backdrop-blur-md">
+          <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-xl bg-[#0c1017]/90 border border-white/[0.08] p-1 shadow-lg backdrop-blur-md">
             <button
               onClick={handleZoomOut}
               disabled={zoom <= 0.5}
@@ -284,7 +284,7 @@ export function ImageViewerModal({
         )}
 
         {/* Bottom Details & Actions Footer */}
-        <div className="border-t border-ink-800/80 bg-ink-900/80 p-4 sm:p-5 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+        <div className="border-t border-white/[0.08] bg-[#0c1017] p-4 sm:p-5 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           {/* Prompt description */}
           <div className="flex-1 min-w-0 pr-2">
             <div className="flex items-center gap-2 mb-1">
@@ -335,7 +335,7 @@ export function ImageViewerModal({
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
                 isSaved
                   ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 cursor-default"
-                  : "bg-ink-800 hover:bg-ink-700 border border-ink-700 text-ink-100 hover:border-signal/50"
+                  : "bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-ink-100 hover:border-cyan-500/40"
               }`}
             >
               {saveMutation.isPending ? (

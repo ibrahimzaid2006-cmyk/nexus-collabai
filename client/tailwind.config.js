@@ -7,11 +7,12 @@ export default {
       colors: {
         // Deep-space, indigo-tinted neutral scale (replaces flat grey)
         ink: {
-          950: "#05040E",
-          900: "#0B0A1F",
-          800: "#12112A",
-          700: "#1C1A3B",
-          600: "#2C2955",
+          950: "#080B11",
+          900: "#0C1017",
+          850: "#0E131F",
+          800: "#131927",
+          700: "#1A2234",
+          600: "#242F46",
           500: "#453F80",
           400: "#6963A3",
           300: "#948DC7",
@@ -19,25 +20,42 @@ export default {
           100: "#E9E6FA",
           50: "#F6F4FE",
         },
+        navy: {
+          950: "#070A0F",
+          900: "#0B0F17",
+          850: "#0E131F",
+          800: "#131927",
+          700: "#1A2234",
+          600: "#242F46",
+          500: "#364566",
+        },
+        neon: {
+          cyan: "#06B6D4",
+          "cyan-bright": "#22D3EE",
+          purple: "#7C3AED",
+          violet: "#6366F1",
+          emerald: "#10B981",
+        },
         // Primary accent — the blue edge of the Nexus CollabAI logo gradient
         signal: {
-          DEFAULT: "#6C7CFF",
+          DEFAULT: "#6366F1",
           soft: "#9FADFF",
-          dim: "#26234F",
+          dim: "#1E1E38",
         },
         // Secondary accent — the violet edge of the logo gradient
         nebula: {
-          DEFAULT: "#A855F7",
-          soft: "#D0A8FF",
+          DEFAULT: "#7C3AED",
+          soft: "#C084FC",
           dim: "#2E1D52",
         },
-        // Tertiary glow accent for highlights / gradients
+        // Tertiary accent
         aurora: {
-          DEFAULT: "#F472B6",
-          soft: "#FBA8D4",
+          DEFAULT: "#8B5CF6",
+          soft: "#C4B5FD",
         },
         branch: {
-          DEFAULT: "#5FD3A6",
+          DEFAULT: "#06B6D4",
+          glow: "#22D3EE",
         },
         light: {
           bg: "#F8F9FC",
@@ -53,13 +71,15 @@ export default {
         mono: ["'JetBrains Mono'", "monospace"],
       },
       boxShadow: {
-        panel: "0 1px 0 0 rgba(255,255,255,0.05) inset, 0 8px 28px -12px rgba(0,0,0,0.6)",
-        glow: "0 0 0 1px rgba(108,124,255,0.25), 0 0 24px -4px rgba(108,124,255,0.55)",
-        "glow-nebula": "0 0 0 1px rgba(168,85,247,0.25), 0 0 28px -6px rgba(168,85,247,0.55)",
+        panel: "0 1px 0 0 rgba(255,255,255,0.06) inset, 0 10px 30px -10px rgba(0,0,0,0.7)",
+        glow: "0 0 0 1px rgba(99,102,241,0.3), 0 0 24px -4px rgba(99,102,241,0.5)",
+        "glow-nebula": "0 0 0 1px rgba(124,58,237,0.35), 0 0 28px -6px rgba(124,58,237,0.55)",
+        "glow-cyan": "0 0 0 1px rgba(6,182,212,0.4), 0 0 20px -3px rgba(6,182,212,0.4)",
+        "glow-purple": "0 0 0 1px rgba(124,58,237,0.4), 0 0 22px -4px rgba(124,58,237,0.5)",
       },
       backgroundImage: {
-        "cosmic-gradient": "linear-gradient(135deg, #6C7CFF 0%, #A855F7 60%, #F472B6 100%)",
-        "cosmic-gradient-soft": "linear-gradient(135deg, rgba(108,124,255,0.16) 0%, rgba(168,85,247,0.16) 60%, rgba(244,114,182,0.12) 100%)",
+        "cosmic-gradient": "linear-gradient(135deg, #6366F1 0%, #7C3AED 50%, #6366F1 100%)",
+        "cosmic-gradient-soft": "linear-gradient(135deg, rgba(99,102,241,0.16) 0%, rgba(124,58,237,0.16) 50%, rgba(6,182,212,0.12) 100%)",
       },
       keyframes: {
         twinkle: {

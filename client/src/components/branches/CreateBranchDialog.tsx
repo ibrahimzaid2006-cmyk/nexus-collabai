@@ -56,32 +56,32 @@ export function CreateBranchDialog({
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title="Fork into a new branch">
+    <Modal open={open} onClose={handleClose} title="Create New Branch">
       <div className="flex flex-col gap-4">
         {forkMessage && (
-          <div className="panel p-3 border-ink-800 bg-ink-900/50 rounded-lg">
-            <div className="flex items-center gap-1.5 text-xs text-branch font-medium mb-1.5">
-              <MessageSquareQuote className="h-3.5 w-3.5" /> Forking from:
+          <div className="p-3.5 rounded-xl border border-white/[0.08] bg-[#090d14]/80">
+            <div className="flex items-center gap-1.5 text-xs text-cyan-400 font-semibold mb-1">
+              <MessageSquareQuote className="h-3.5 w-3.5" /> Forking from point:
             </div>
-            <p className="text-sm text-ink-300 italic line-clamp-2">
+            <p className="text-xs text-ink-300 italic line-clamp-2">
               "{truncateMessage(forkMessage.content)}"
             </p>
           </div>
         )}
 
         {error && (
-          <div className="text-xs text-red-400 bg-red-400/10 border border-red-400/30 p-2.5 rounded-lg">
+          <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 p-2.5 rounded-xl">
             {error}
           </div>
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-300">Branch Name</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-300">Branch Name</label>
           <div className="relative">
-            <GitBranch className="absolute left-3 top-2.5 h-4 w-4 text-ink-500" />
+            <GitBranch className="absolute left-3 top-2.5 h-4 w-4 text-cyan-400" />
             <input
-              className="input pl-9"
-              placeholder="e.g. Authentication implementation"
+              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-white/[0.08] bg-[#090d14] text-xs text-white placeholder-ink-500 focus:outline-none focus:border-cyan-500/50 transition-colors"
+              placeholder="e.g. feat/jwt-auth-caching"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -99,16 +99,16 @@ export function CreateBranchDialog({
         </div>
         
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-300">Description (Optional)</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-300">Description (Optional)</label>
           <textarea
-            className="input min-h-[80px] py-2 resize-none"
-            placeholder="Briefly describe what this branch is for..."
+            className="w-full px-3.5 py-2 rounded-xl border border-white/[0.08] bg-[#090d14] text-xs text-white placeholder-ink-500 focus:outline-none focus:border-cyan-500/50 transition-colors min-h-[75px] resize-none"
+            placeholder="Briefly describe the experiment or sub-feature in this branch..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
 
-        <div className="bg-ink-900/30 p-3 rounded-lg border border-ink-800/50">
+        <div className="bg-[#090d14]/70 p-3 rounded-xl border border-white/[0.06]">
           <Toggle 
             checked={isShared} 
             onChange={setIsShared} 
@@ -117,12 +117,15 @@ export function CreateBranchDialog({
           />
         </div>
 
-        <div className="flex justify-end gap-3 mt-2">
-          <button className="btn-ghost" onClick={handleClose}>
+        <div className="flex justify-end gap-2.5 mt-2">
+          <button
+            className="px-4 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] text-xs font-medium text-ink-300 transition-colors"
+            onClick={handleClose}
+          >
             Cancel
           </button>
           <button 
-            className="btn-primary bg-branch border-branch hover:bg-branch-400 hover:border-branch-400 text-ink-950 font-medium" 
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 hover:brightness-110 text-xs font-semibold text-white shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all disabled:opacity-50 cursor-pointer" 
             onClick={handleCreate} 
             disabled={!name.trim() || createBranch.isPending}
           >

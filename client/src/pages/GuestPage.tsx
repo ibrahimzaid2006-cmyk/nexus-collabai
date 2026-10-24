@@ -1,5 +1,5 @@
 import { FormEvent, useRef, useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Send, Settings, SquarePen, LogIn, Sparkles, Loader2, Bot, User } from "lucide-react";
 import { Starfield } from "@/components/layout/Starfield";
 import { api } from "@/services/api";
@@ -11,11 +11,19 @@ interface GuestMessage {
 }
 
 export function GuestPage() {
+  const [searchParams] = useSearchParams();
   const [messages, setMessages] = useState<GuestMessage[]>([]);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(searchParams.get("prompt") || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const promptQuery = searchParams.get("prompt");
+    if (promptQuery && messages.length === 0) {
+      setText(promptQuery);
+    }
+  }, [searchParams]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -77,13 +85,13 @@ export function GuestPage() {
       <Starfield />
 
       {/* Left Navigation */}
-      <nav className="flex w-16 flex-col items-center gap-3 border-r border-ink-800/70 bg-ink-950/50 py-4 backdrop-blur-xl z-20 shrink-0">
-        <Link to="/" className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-cosmic-gradient font-display text-sm font-semibold text-white shadow-glow">
+      <nav className="flex w-16 flex-col items-center gap-3 border-r border-white/[0.08] bg-[#0c1017]/95 py-4 backdrop-blur-xl z-20 shrink-0">
+        <Link to="/" className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 font-display text-sm font-semibold text-white shadow-[0_0_12px_rgba(99,102,241,0.5)]">
           N
         </Link>
         <button
           title="New chat"
-          className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-800/70 text-ink-300 hover:bg-ink-700 hover:text-ink-100 transition-colors"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-ink-300 hover:border-cyan-500/40 hover:text-white transition-colors"
           onClick={handleNewChat}
         >
           <SquarePen className="h-4 w-4" />
@@ -91,14 +99,14 @@ export function GuestPage() {
         <Link
           to="/login"
           title="Settings (Sign in required)"
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-800/70 hover:text-ink-200 transition-colors"
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-400 hover:bg-white/[0.06] hover:text-white transition-colors"
         >
           <Settings className="h-4 w-4" />
         </Link>
         <Link
           to="/login"
           title="Sign in to save chats"
-          className="mt-auto flex h-10 w-10 items-center justify-center rounded-xl text-ink-500 hover:bg-ink-800/70 hover:text-signal transition-colors"
+          className="mt-auto flex h-10 w-10 items-center justify-center rounded-xl text-ink-400 hover:bg-white/[0.06] hover:text-cyan-400 transition-colors"
         >
           <LogIn className="h-4 w-4" />
         </Link>
@@ -107,9 +115,9 @@ export function GuestPage() {
       {/* Main Chat Area */}
       <div className="flex flex-1 flex-col overflow-hidden relative z-10">
         {/* Guest Banner */}
-        <header className="flex items-center justify-between border-b border-ink-800/70 bg-ink-950/40 px-6 py-2.5 backdrop-blur-md">
+        <header className="flex items-center justify-between border-b border-white/[0.08] bg-[#0c1017]/80 px-6 py-2.5 backdrop-blur-md">
           <div className="flex items-center gap-2 text-xs text-ink-400">
-            <span className="flex h-2 w-2 rounded-full bg-branch animate-pulse" />
+            <span className="flex h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)] animate-pulse" />
             <span>Guest Mode — Explore Nexus CollabAI</span>
           </div>
           <div className="flex items-center gap-3">
@@ -124,7 +132,7 @@ export function GuestPage() {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center px-4">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-cosmic-gradient shadow-glow">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 shadow-[0_0_20px_rgba(99,102,241,0.5)]">
                 <span className="font-display text-2xl font-semibold text-white">N</span>
               </div>
               <h1 className="brand-text font-display text-3xl font-semibold mb-2">Nexus CollabAI</h1>
@@ -142,7 +150,7 @@ export function GuestPage() {
                   <button
                     key={i}
                     onClick={() => setText(sample)}
-                    className="panel p-3 text-left text-xs text-ink-300 hover:text-ink-100 hover:border-signal/50 transition-colors"
+                    className="panel p-3 text-left text-xs text-ink-300 hover:text-white hover:border-cyan-500/40 transition-all duration-200 border border-white/[0.08] bg-[#0c1017]/90 hover:shadow-[0_0_15px_rgba(6,182,212,0.15)]"
                   >
                     "{sample}"
                   </button>
@@ -157,21 +165,21 @@ export function GuestPage() {
                   className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   {m.role === "assistant" && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cosmic-gradient text-white shadow-glow">
-                      <Sparkles className="h-4 w-4" />
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 text-white font-bold text-xs shadow-[0_0_12px_rgba(99,102,241,0.4)]">
+                      N
                     </div>
                   )}
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                       m.role === "user"
-                        ? "bg-signal text-white rounded-br-none shadow-glow"
-                        : "panel bg-ink-900/80 text-ink-100 rounded-bl-none border-ink-700/80"
+                        ? "bg-[#131927]/90 border border-indigo-500/30 text-white rounded-tr-sm shadow-lg"
+                        : "panel bg-[#0b0f17]/90 text-ink-100 rounded-tl-sm border border-white/[0.08] shadow-xl"
                     }`}
                   >
                     {m.content}
                   </div>
                   {m.role === "user" && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-800 text-ink-300">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-300">
                       <User className="h-4 w-4" />
                     </div>
                   )}
@@ -180,11 +188,11 @@ export function GuestPage() {
 
               {loading && (
                 <div className="flex gap-3 justify-start">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cosmic-gradient text-white shadow-glow animate-pulse">
-                    <Sparkles className="h-4 w-4" />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 text-white font-bold text-xs shadow-[0_0_12px_rgba(99,102,241,0.4)] animate-pulse">
+                    N
                   </div>
-                  <div className="panel bg-ink-900/80 p-3 rounded-2xl rounded-bl-none border-ink-700 flex items-center gap-2 text-ink-400 text-xs">
-                    <Loader2 className="h-4 w-4 animate-spin text-signal" />
+                  <div className="panel bg-[#0b0f17]/90 p-3 rounded-2xl rounded-tl-sm border border-white/[0.08] flex items-center gap-2 text-ink-400 text-xs">
+                    <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
                     <span>Thinking...</span>
                   </div>
                 </div>
@@ -202,9 +210,9 @@ export function GuestPage() {
         </div>
 
         {/* Input Bar */}
-        <div className="border-t border-ink-800/70 bg-ink-950/60 p-4 backdrop-blur-xl">
+        <div className="border-t border-white/[0.08] bg-[#080b11]/90 p-4 backdrop-blur-xl">
           <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
-            <div className="panel flex items-center gap-2 p-2">
+            <div className="panel flex items-center gap-2 p-2 border border-white/[0.08] bg-[#0c1017]">
               <input
                 className="flex-1 bg-transparent px-3 py-2 text-sm text-ink-100 outline-none placeholder:text-ink-500"
                 placeholder="Type your message to Nexus AI…"

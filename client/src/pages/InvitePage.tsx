@@ -96,7 +96,7 @@ export function InvitePage() {
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
       <Starfield />
-      <div className="panel w-full max-w-md p-8 text-center shadow-2xl backdrop-blur-xl border border-ink-800/80">
+      <div className="panel w-full max-w-md p-8 text-center shadow-2xl backdrop-blur-xl border border-white/[0.08] bg-[#0c1017]/90">
         {/* Case 1: Already an active member of this workspace */}
         {invitation.isMember ? (
           <div>

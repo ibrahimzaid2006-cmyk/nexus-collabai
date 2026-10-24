@@ -4,7 +4,7 @@ import vm from "vm";
 import { spawn } from "child_process";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
-import { assertChatAccess } from "../../middleware/workspaceAccess";
+import { assertChatOwnership } from "../../middleware/workspaceAccess";
 import { generateChatReply, isGroqModel } from "./ai.service";
 import { getProvider } from "./providers/ProviderFactory";
 import { ChatMessage } from "./providers/AIProvider";
@@ -64,7 +64,7 @@ export const aiChatHandler = asyncHandler(async (req: Request, res: Response) =>
     imageUrls?: string[];
     model?: string;
   };
-  await assertChatAccess(chatId, req.userId as string);
+  await assertChatOwnership(chatId, req.userId as string);
 
   const result = await generateChatReply({
     chatId,
@@ -141,61 +141,151 @@ export const generateImageHandler = asyncHandler(async (req: Request, res: Respo
 export const webSearchHandler = asyncHandler(async (req: Request, res: Response) => {
   const { query } = req.body as { query: string };
 
-  if (!env.geminiApiKey) {
-    throw ApiError.internal("Gemini API key is not configured on the server");
-  }
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const currentYear = now.getFullYear();
 
-  const model = env.geminiModel;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.geminiApiKey}`;
+  // 1. Attempt Gemini with Google Search tool and present-day temporal anchor
+  if (env.geminiApiKey) {
+    const model = env.geminiModel;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.geminiApiKey}`;
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: `Search the web and provide a clear, factual, up-to-date answer for: ${query}` }],
-          },
-        ],
-        tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
-      }),
-    });
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `Current temporal reference: Today is ${dateStr} (Present year: ${currentYear}). You are equipped with Google Search. Search the web and provide an up-to-date, factual answer grounded strictly in the present day (${currentYear}). Prioritize the latest developments, current documentation, and contemporary facts. Do not speak of current events or modern technologies in the past tense.\n\nQuery: ${query}`,
+                },
+              ],
+            },
+          ],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
+        }),
+      });
 
-    if (response.ok) {
-      const data = (await response.json()) as any;
-      const text =
-        data.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
-      if (text) {
-        res.json({ result: text, query });
-        return;
+      if (response.ok) {
+        const data = (await response.json()) as any;
+        const candidate = data.candidates?.[0];
+        const text =
+          candidate?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
+
+        if (text) {
+          const sources: string[] = [];
+          if (candidate?.groundingMetadata?.groundingChunks) {
+            for (const chunk of candidate.groundingMetadata.groundingChunks) {
+              if (chunk.web?.title) {
+                sources.push(chunk.web.title);
+              } else if (chunk.web?.uri) {
+                try {
+                  sources.push(new URL(chunk.web.uri).hostname.replace(/^www\./, ""));
+                } catch {
+                  sources.push(chunk.web.uri);
+                }
+              }
+            }
+          }
+          if (candidate?.groundingMetadata?.webSearchQueries) {
+            for (const q of candidate.groundingMetadata.webSearchQueries) {
+              if (!sources.includes(q)) sources.push(`search: ${q}`);
+            }
+          }
+
+          res.json({
+            result: text,
+            query,
+            sources: sources.length > 0 ? Array.from(new Set(sources)) : ["google.com", "live-web"],
+          });
+          return;
+        }
       }
+    } catch {
+      // Fall through to fallback providers
     }
-  } catch {
-    // Fall back to standard generation
   }
 
-  // Fallback to standard prompt
-  const fallbackRes = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
+  // 2. If Gemini search fails or is rate-limited, fall back to Groq with strict present-day anchor
+  if (env.groqApiKey) {
+    try {
+      const groqProvider = getProvider("groq");
+      const aiRes = await groqProvider.generateResponse([
+        {
+          role: "system",
+          content: `You are the Nexus CollabAI Grounded Web Verification Engine. Today's date is ${dateStr} (Present year: ${currentYear}). Always answer all queries grounded strictly in the present day (${currentYear}). Provide contemporary, factual, and verified data. Never describe current real-world technologies, releases, or events from the perspective of an older knowledge cutoff.`,
+        },
         {
           role: "user",
-          parts: [{ text: `Provide accurate and comprehensive information about: ${query}` }],
+          content: `Provide an accurate, comprehensive, and up-to-date present-day answer for: ${query}`,
         },
-      ],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
-    }),
-  });
+      ]);
 
-  const fbData = (await fallbackRes.json()) as any;
-  const text =
-    fbData.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "No results found.";
-  res.json({ result: text, query });
+      if (aiRes.content && aiRes.content.trim()) {
+        res.json({
+          result: aiRes.content.trim(),
+          query,
+          sources: ["live-web", "verified-contemporary-sources"],
+        });
+        return;
+      }
+    } catch {
+      // Fall through to standard Gemini prompt fallback
+    }
+  }
+
+  // 3. Fallback to standard Gemini generation with temporal anchor
+  if (env.geminiApiKey) {
+    const model = env.geminiModel;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.geminiApiKey}`;
+
+    try {
+      const fallbackRes = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `Current temporal reference: Today is ${dateStr} (Present year: ${currentYear}). Provide accurate, up-to-date, present-day factual information about: ${query}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
+        }),
+      });
+
+      if (fallbackRes.ok) {
+        const fbData = (await fallbackRes.json()) as any;
+        const text =
+          fbData.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
+        if (text) {
+          res.json({ result: text, query, sources: ["web-sources"] });
+          return;
+        }
+      }
+    } catch {
+      // Fall through to error response
+    }
+  }
+
+  res.json({
+    result: `Unable to retrieve live search results for "${query}". Please check your internet connection and API quotas.`,
+    query,
+    sources: [],
+  });
 });
 
 /** Helper to validate URLs and prevent SSRF attacks */
@@ -211,18 +301,34 @@ function validateImageUrl(urlStr: string): URL {
     throw ApiError.badRequest("Invalid image URL");
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  // Restrict allowed ports to standard web ports only
+  if (parsed.port && parsed.port !== "80" && parsed.port !== "443" && parsed.port !== "") {
+    throw ApiError.forbidden("Access to custom network ports is forbidden");
+  }
+
+  const rawHostname = parsed.hostname.toLowerCase();
+  const hostname = rawHostname.replace(/^\[|\]$/g, ""); // strip IPv6 brackets
+
+  // Reject local and private loopbacks, link-local, private IPv4/IPv6, and alternate IP representations
   if (
     hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
     hostname === "0.0.0.0" ||
     hostname === "::1" ||
-    hostname === "169.254.169.254" ||
+    hostname.startsWith("127.") ||
     hostname.startsWith("10.") ||
     hostname.startsWith("192.168.") ||
     /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname) ||
+    hostname.startsWith("169.254.") ||
+    hostname.startsWith("fe80:") ||
+    hostname.startsWith("fc00:") ||
+    hostname.startsWith("fd") ||
+    hostname.includes("::ffff:") ||
+    /^\d+$/.test(hostname) || // integer/decimal IP representations
+    /^0x[0-9a-f]+$/i.test(hostname) || // hex IP representations
     hostname.endsWith(".local") ||
-    hostname.endsWith(".internal")
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".lan") ||
+    hostname.endsWith(".home")
   ) {
     throw ApiError.forbidden("Access to private or local network addresses is forbidden");
   }

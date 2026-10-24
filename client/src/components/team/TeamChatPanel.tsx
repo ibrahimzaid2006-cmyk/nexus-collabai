@@ -108,9 +108,9 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-ink-950/40 relative">
       {/* Team Chat Subheader */}
-      <div className="flex items-center justify-between border-b border-ink-800/70 bg-ink-950/40 px-6 py-2.5 backdrop-blur-md">
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0c1017]/80 px-6 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-signal-500/10 text-signal-400 border border-signal-500/20">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-[0_0_10px_rgba(6,182,212,0.2)]">
             <MessagesSquare className="h-4 w-4" />
           </div>
           <div>
@@ -129,8 +129,8 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
 
         {/* AI Teammate Pill */}
         <div className="hidden sm:flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-nebula-500/30 bg-nebula-500/10 px-2.5 py-1 text-xs text-nebula-300">
-            <Sparkles className="h-3.5 w-3.5 text-nebula-400" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs text-purple-300">
+            <Sparkles className="h-3.5 w-3.5 text-purple-400" />
             <span className="font-medium">Nexus AI Teammate:</span>
             <span className="text-ink-400">Mention @Nexus to summon</span>
           </div>
@@ -167,7 +167,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
             <button
               onClick={loadOlderMessages}
               disabled={isLoadingOlder}
-              className="flex items-center gap-1.5 rounded-lg border border-ink-800 bg-ink-900/80 px-3 py-1.5 text-xs text-ink-300 hover:text-white hover:bg-ink-850 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs text-ink-300 hover:text-white hover:bg-white/[0.08] transition-colors disabled:opacity-50"
             >
               {isLoadingOlder ? (
                 <>
@@ -200,7 +200,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
             <div className="mt-6 flex flex-wrap justify-center gap-2 max-w-lg">
               <button
                 onClick={() => handleSend("Hey team! Welcome to our workspace channel. 👋", [])}
-                className="rounded-xl border border-ink-800 bg-ink-900/60 px-3 py-1.5 text-xs text-ink-300 hover:border-ink-700 hover:text-white transition-all"
+                className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-ink-300 hover:border-cyan-500/40 hover:text-white transition-all"
               >
                 👋 Say hi to the team
               </button>
@@ -279,7 +279,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
             setIsAutoScrollLocked(true);
             scrollToBottom("smooth");
           }}
-          className="absolute bottom-24 right-8 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-ink-800/90 text-ink-200 border border-ink-700 shadow-lg hover:bg-ink-700 hover:text-white transition-all"
+          className="absolute bottom-24 right-8 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1017] text-cyan-300 border border-cyan-500/40 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:border-cyan-400 hover:text-white transition-all"
           title="Scroll to latest messages"
         >
           <ArrowDown className="h-4 w-4" />

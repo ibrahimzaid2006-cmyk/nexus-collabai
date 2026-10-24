@@ -25,7 +25,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
       {children}
       {show && (
         <div
-          className={`absolute z-50 whitespace-nowrap rounded-md bg-ink-800 px-2 py-1 text-xs text-ink-100 shadow-xl border border-ink-700/50 ${positions[side]}`}
+          className={`absolute z-50 whitespace-nowrap rounded-lg bg-[#0c1017] px-2.5 py-1 text-xs text-white shadow-2xl border border-white/[0.1] backdrop-blur-md ${positions[side]}`}
         >
           {content}
         </div>

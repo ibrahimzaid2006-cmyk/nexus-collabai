@@ -23,4 +23,7 @@ const branchSchema = new Schema<IBranch>({
   createdAt: { type: Date, default: () => new Date() },
 });
 
+branchSchema.index({ chatId: 1, createdAt: 1 });
+branchSchema.index({ chatId: 1, parentBranchId: 1 });
+
 export const Branch = model<IBranch>("Branch", branchSchema);

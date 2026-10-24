@@ -75,7 +75,9 @@ export function useSendMessage(chatId: string, branchId: string | null) {
       return data;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["messages", chatId, branchId ?? "main"] });
       queryClient.invalidateQueries({ queryKey: ["chats", "detail", chatId] });
+      queryClient.invalidateQueries({ queryKey: ["chats"] });
     },
   });
 }

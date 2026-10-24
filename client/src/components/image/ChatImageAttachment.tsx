@@ -67,7 +67,7 @@ export function ChatImageAttachment({
     <>
       <div
         onClick={() => setModalOpen(true)}
-        className={`group/img relative cursor-pointer overflow-hidden rounded-xl border border-ink-700/80 bg-ink-950 transition-all hover:border-signal/60 hover:shadow-lg ${className}`}
+        className={`group/img relative cursor-pointer overflow-hidden rounded-xl border border-white/[0.08] bg-[#070a0f] transition-all hover:border-cyan-500/40 hover:shadow-[0_0_15px_rgba(6,182,212,0.2)] ${className}`}
       >
         <img
           src={url}

@@ -37,12 +37,17 @@ export const updateMemberRole = asyncHandler(async (req: Request, res: Response)
 });
 
 export const removeMember = asyncHandler(async (req: Request, res: Response) => {
-  const requesterMembership = await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "admin");
+  const isSelf = req.params.userId === req.userId;
+  const requesterMembership = await assertWorkspaceAccess(
+    req.params.workspaceId,
+    req.userId as string,
+    isSelf ? "member" : "admin"
+  );
 
   const target = await WorkspaceMember.findOne({ workspaceId: req.params.workspaceId, userId: req.params.userId });
   if (!target) throw ApiError.notFound("Member not found");
   if (target.role === "owner") throw ApiError.forbidden("Cannot remove the workspace owner");
-  if (target.role === "admin" && target.userId.toString() !== req.userId && requesterMembership.role !== "owner") {
+  if (!isSelf && target.role === "admin" && target.userId.toString() !== req.userId && requesterMembership.role !== "owner") {
     throw ApiError.forbidden("Only the workspace owner can remove another administrator");
   }
 

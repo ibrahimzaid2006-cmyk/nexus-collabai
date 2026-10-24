@@ -13,7 +13,12 @@ export interface DownloadImageOptions {
 export function generateFilename(prompt?: string, format = "png"): string {
   const timestamp = new Date()
     .toISOString()
-    .replace(/[-:T]/g, "")
+    .split("-")
+    .join("")
+    .split(":")
+    .join("")
+    .split("T")
+    .join("")
     .slice(0, 14);
 
   const cleanExt = (format || "png").toLowerCase().replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");

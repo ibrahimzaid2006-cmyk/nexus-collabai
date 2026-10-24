@@ -60,7 +60,7 @@ export const removeSharedFile = asyncHandler(async (req: Request, res: Response)
   const file = context.sharedFiles.find((f: any) => f._id.toString() === fileId);
   if (!file) throw ApiError.notFound("File not found");
 
-  if (membership.role !== "admin" && file.uploadedBy.toString() !== req.userId) {
+  if (membership.role !== "admin" && membership.role !== "owner" && file.uploadedBy?.toString() !== req.userId) {
     throw ApiError.forbidden("You do not have permission to delete this file");
   }
 

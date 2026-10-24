@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useSavedImages, useDeleteSavedImage } from "@/hooks/useSavedImages";
 import { useLibrary } from "@/hooks/useLibrary";
+import { useWorkspaces } from "@/hooks/useWorkspaces";
 import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -50,7 +51,10 @@ function formatSize(bytes?: number) {
 }
 
 export function LibraryPage() {
-  const { workspaceId } = useParams();
+  const { workspaceId: paramWorkspaceId } = useParams();
+  const { data: workspaces } = useWorkspaces();
+  const personalWorkspace = workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+  const workspaceId = paramWorkspaceId || personalWorkspace?._id;
 
   // Tab State: "saved-images" (default) or "attachments"
   const [activeTab, setActiveTab] = useState<"saved-images" | "attachments">("saved-images");
@@ -153,10 +157,10 @@ export function LibraryPage() {
     <div className="flex-1 overflow-y-auto p-4 sm:p-8">
       <div className="mx-auto max-w-6xl">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-ink-800/80 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/[0.08] pb-6">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-nebula-500/20 to-signal-500/20 border border-signal-500/30 text-signal-400">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.25)]">
                 <FolderOpen className="h-5 w-5" />
               </div>
               <h1 className="font-display text-2xl font-semibold text-ink-100">Library</h1>
@@ -183,8 +187,8 @@ export function LibraryPage() {
 
         {/* Toast Alert */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-ink-900 border border-signal-500/40 px-4 py-2.5 text-xs text-signal-200 shadow-xl backdrop-blur-md animate-fade-in flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-signal-400" />
+          <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-[#0c1017] border border-cyan-500/40 px-4 py-2.5 text-xs text-cyan-200 shadow-xl backdrop-blur-md animate-fade-in flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
             <span>{toastMessage}</span>
           </div>
         )}
@@ -192,19 +196,19 @@ export function LibraryPage() {
         {/* Tabs & Search Controls */}
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           {/* Sub-navigation Tabs */}
-          <div className="flex items-center gap-2 p-1 bg-ink-950/60 rounded-xl border border-ink-800/80">
+          <div className="flex items-center gap-2 p-1 bg-[#0c1017] rounded-xl border border-white/[0.08]">
             <button
               onClick={() => setActiveTab("saved-images")}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-all ${
                 activeTab === "saved-images"
-                  ? "bg-ink-800 text-white shadow-sm border border-ink-700/80"
+                  ? "bg-white/[0.08] text-white shadow-sm border border-white/[0.12]"
                   : "text-ink-400 hover:text-ink-200"
               }`}
             >
-              <ImageIcon className="h-3.5 w-3.5 text-nebula-400" />
+              <ImageIcon className="h-3.5 w-3.5 text-purple-400" />
               <span>Generated Images</span>
               {totalSavedCount > 0 && (
-                <span className="ml-1 rounded-full bg-nebula-500/20 px-2 py-0.5 text-[10px] font-semibold text-nebula-300">
+                <span className="ml-1 rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-semibold text-purple-300">
                   {totalSavedCount}
                 </span>
               )}
@@ -214,14 +218,14 @@ export function LibraryPage() {
               onClick={() => setActiveTab("attachments")}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-all ${
                 activeTab === "attachments"
-                  ? "bg-ink-800 text-white shadow-sm border border-ink-700/80"
+                  ? "bg-white/[0.08] text-white shadow-sm border border-white/[0.12]"
                   : "text-ink-400 hover:text-ink-200"
               }`}
             >
-              <Paperclip className="h-3.5 w-3.5 text-signal-400" />
+              <Paperclip className="h-3.5 w-3.5 text-cyan-400" />
               <span>Chat Attachments</span>
               {attachmentFiles && attachmentFiles.length > 0 && (
-                <span className="ml-1 rounded-full bg-signal-500/20 px-2 py-0.5 text-[10px] font-semibold text-signal-300">
+                <span className="ml-1 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
                   {attachmentFiles.length}
                 </span>
               )}
@@ -260,7 +264,7 @@ export function LibraryPage() {
                 <p className="text-xs text-ink-500">Loading saved images...</p>
               </div>
             ) : savedImages.length === 0 ? (
-              <div className="mt-10 rounded-2xl border border-dashed border-ink-800 p-12 text-center">
+              <div className="mt-10 rounded-2xl border border-dashed border-white/[0.12] p-12 text-center bg-[#0c1017]/40">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-nebula-500/10 text-nebula-400 mb-3">
                   <ImageIcon className="h-6 w-6" />
                 </div>
@@ -297,10 +301,10 @@ export function LibraryPage() {
                   <div
                     key={image._id}
                     onClick={() => setSelectedImage(image)}
-                    className="group relative flex flex-col overflow-hidden rounded-xl border border-ink-800/80 bg-ink-950/60 transition-all duration-200 hover:border-signal-500/50 hover:shadow-lg hover:shadow-signal-500/5 cursor-pointer"
+                    className="group relative flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0c1017]/90 transition-all duration-200 hover:border-cyan-500/40 hover:shadow-[0_0_20px_rgba(6,182,212,0.15)] cursor-pointer"
                   >
                     {/* Thumbnail Viewport */}
-                    <div className="relative aspect-square w-full overflow-hidden bg-ink-900/60 flex items-center justify-center">
+                    <div className="relative aspect-square w-full overflow-hidden bg-black/40 flex items-center justify-center">
                       <img
                         src={image.url}
                         alt={image.prompt}
@@ -364,11 +368,11 @@ export function LibraryPage() {
                     </div>
 
                     {/* Card Footer Info */}
-                    <div className="p-3 bg-ink-900/40 flex-1 flex flex-col justify-between border-t border-ink-800/60">
+                    <div className="p-3 bg-white/[0.02] flex-1 flex flex-col justify-between border-t border-white/[0.06]">
                       <p className="text-xs text-ink-200 line-clamp-2 leading-relaxed" title={image.prompt}>
                         {image.prompt}
                       </p>
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-ink-500 pt-1 border-t border-ink-800/40">
+                      <div className="mt-2 flex items-center justify-between text-[10px] text-ink-500 pt-1 border-t border-white/[0.04]">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-2.5 w-2.5" />
                           {timeAgo(image.createdAt)}
@@ -500,14 +504,14 @@ export function LibraryPage() {
 
           {generatedResult && (
             <div className="mt-4 flex flex-col items-center gap-3">
-              <div className="relative group w-full flex justify-center bg-ink-950/60 rounded-xl p-2 border border-ink-800">
+              <div className="relative group w-full flex justify-center bg-[#070a0f] rounded-xl p-2 border border-white/[0.08]">
                 <img
                   src={generatedResult}
                   alt={genPrompt}
                   className="max-h-72 w-full rounded-lg object-contain shadow-glow"
                 />
               </div>
-              <div className="w-full flex flex-wrap justify-between items-center gap-2 bg-ink-900/70 border border-ink-800/80 rounded-xl p-2.5">
+              <div className="w-full flex flex-wrap justify-between items-center gap-2 bg-[#0c1017] border border-white/[0.08] rounded-xl p-2.5">
                 <GeneratedImageActions
                   imageUrl={generatedResult}
                   prompt={genPrompt}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { MessageSquare, Search, Pin } from "lucide-react";
 import { useChats } from "@/hooks/useChats";
+import { useWorkspaces } from "@/hooks/useWorkspaces";
 import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -14,7 +15,10 @@ function timeAgo(iso: string) {
 }
 
 export function SearchPage() {
-  const { workspaceId } = useParams();
+  const { workspaceId: paramWsId } = useParams();
+  const { data: workspaces } = useWorkspaces();
+  const personalWorkspace = workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+  const workspaceId = paramWsId || personalWorkspace?._id;
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
   const [query, setQuery] = useState(initialQuery);
@@ -79,21 +83,21 @@ export function SearchPage() {
           </div>
         )}
 
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="mt-6 flex flex-col gap-2.5">
           {chats?.map((chat) => (
             <Link
               key={chat._id}
               to={`/workspace/${workspaceId}/chat/${chat._id}`}
-              className="panel flex items-center gap-3 p-4 transition hover:border-signal/50"
+              className="panel flex items-center gap-3.5 p-4 transition-all duration-200 border border-white/[0.08] bg-[#0c1017]/90 hover:border-cyan-500/40 hover:bg-white/[0.03] hover:shadow-[0_0_15px_rgba(6,182,212,0.15)] group"
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-800 text-ink-300">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cyan-400 group-hover:border-cyan-500/40 group-hover:bg-cyan-950/30 transition-colors">
                 <MessageSquare className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink-100">{chat.title}</p>
+                <p className="truncate text-sm font-medium text-ink-100 group-hover:text-white transition-colors">{chat.title}</p>
               </div>
-              {chat.isPinned && <Pin className="h-3.5 w-3.5 shrink-0 text-signal-soft" />}
-              <span className="shrink-0 text-xs text-ink-500">{timeAgo(chat.updatedAt)}</span>
+              {chat.isPinned && <Pin className="h-3.5 w-3.5 shrink-0 text-cyan-400" />}
+              <span className="shrink-0 text-xs font-mono text-ink-500">{timeAgo(chat.updatedAt)}</span>
             </Link>
           ))}
         </div>

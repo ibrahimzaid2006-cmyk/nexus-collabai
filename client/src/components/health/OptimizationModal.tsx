@@ -43,15 +43,15 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="panel flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden border border-ink-700/80 bg-ink-900/95 p-0 shadow-2xl"
+        className="panel flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden border border-white/[0.08] bg-[#0c1017]/95 p-0 shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-ink-800/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
@@ -62,7 +62,7 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1.5 rounded-lg border border-ink-700 bg-ink-800/70 px-3 py-1.5 text-xs text-ink-200 transition-colors hover:bg-ink-700 hover:text-white"
+              className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-xs text-ink-200 transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               {copied ? (
                 <>
@@ -76,7 +76,7 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
                 </>
               )}
             </button>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-800 hover:text-white" aria-label="Close">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 hover:bg-white/[0.06] hover:text-white" aria-label="Close">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -85,7 +85,7 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
         {/* Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-6 text-sm">
           {/* Goal */}
-          <div className="rounded-xl border border-ink-700/60 bg-ink-950/40 p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#070a0f] p-4">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent-400 mb-1.5">
               <Target className="h-3.5 w-3.5" /> Primary Goal
             </div>
@@ -98,7 +98,7 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-400 mb-2">
                 <FileText className="h-3.5 w-3.5" /> Important Context
               </div>
-              <ul className="space-y-1.5 rounded-xl border border-ink-800/80 bg-ink-950/30 p-3.5">
+              <ul className="space-y-1.5 rounded-xl border border-white/[0.06] bg-[#070a0f]/40 p-3.5">
                 {summary.importantContext.map((c, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs text-ink-200">
                     <span className="text-ink-500">•</span>
@@ -177,7 +177,7 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
             </div>
           )}
 
-          <div className="rounded-lg bg-ink-950/60 p-3 text-center text-xs text-ink-400 border border-ink-800/50">
+          <div className="rounded-lg bg-[#070a0f]/60 p-3 text-center text-xs text-ink-400 border border-white/[0.06]">
             ℹ️ This optimization is read-only. Original conversation messages and branches remain untouched.
           </div>
         </div>

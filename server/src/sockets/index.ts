@@ -4,7 +4,7 @@ import cookie from "cookie";
 import { env } from "../config/env";
 import { verifySessionToken } from "../utils/token";
 import { SESSION_COOKIE_NAME } from "../middleware/auth";
-import { WorkspaceMember, Chat } from "../models";
+import { WorkspaceMember, Chat, Workspace } from "../models";
 import { sendMessageAndGenerateReply } from "../modules/chat/chat.service";
 import { logger } from "../config/logger";
 
@@ -34,7 +34,12 @@ async function canAccessChat(userId: string, chatId: string): Promise<boolean> {
   const chat = await Chat.findById(chatId);
   if (!chat) return false;
   const membership = await WorkspaceMember.findOne({ workspaceId: chat.workspaceId, userId });
-  return Boolean(membership);
+  if (!membership) return false;
+  const workspace = await Workspace.findById(chat.workspaceId);
+  if (workspace?.type === "collaborative" && chat.createdBy.toString() !== userId) {
+    return false;
+  }
+  return true;
 }
 
 async function canAccessWorkspace(userId: string, workspaceId: string): Promise<boolean> {

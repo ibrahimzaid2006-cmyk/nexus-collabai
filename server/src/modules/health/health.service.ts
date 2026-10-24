@@ -10,6 +10,10 @@ import {
   IRepeatedTopic,
   IUnresolvedItem,
   IOptimizationSummary,
+  IWorkspaceAlignment,
+  Workspace,
+  WorkspaceContext,
+  User,
 } from "../../models";
 import { getProvider } from "../ai/providers/ProviderFactory";
 import { isGroqModel } from "../ai/ai.service";
@@ -134,6 +138,13 @@ interface RawAnalysisResult {
   contextCompleteness?: "high" | "medium" | "low";
   missingContext?: string[];
   contextExplanation?: string;
+  workspaceAlignment?: {
+    score?: number;
+    status?: "Aligned" | "Partially Aligned" | "Divergent" | "Not Applicable";
+    explanation?: string;
+    missingOwnerRequirements?: string[];
+    conflictsWithOwnerDirectives?: string[];
+  };
   repeatedTopics?: Array<{
     topic: string;
     count: number;
@@ -153,6 +164,33 @@ interface RawAnalysisResult {
 }
 
 /**
+ * Retrieves workspace context provided by the owner (instructions, knowledgeBase, description)
+ */
+async function getOwnerContextData(workspaceId: Types.ObjectId | string) {
+  const workspace = await Workspace.findById(workspaceId);
+  if (!workspace) return null;
+
+  const ownerUser = await User.findById(workspace.ownerId).select("name email");
+  const wsCtx = await WorkspaceContext.findOne({ workspaceId: workspace._id });
+  const hasDirectives = Boolean(
+    wsCtx?.instructions?.trim() ||
+    wsCtx?.knowledgeBase?.trim() ||
+    workspace.description?.trim()
+  );
+
+  if (!hasDirectives) return null;
+
+  return {
+    workspaceName: workspace.name,
+    ownerName: ownerUser?.name || "Workspace Owner",
+    description: workspace.description?.trim() || "",
+    instructions: wsCtx?.instructions?.trim() || "",
+    knowledgeBase: wsCtx?.knowledgeBase?.trim() || "",
+    isCollaborative: workspace.type === "collaborative",
+  };
+}
+
+/**
  * Analyzes conversation and computes transparent heuristics
  */
 export async function analyzeConversation(
@@ -163,6 +201,9 @@ export async function analyzeConversation(
   if (!chatDoc) {
     throw ApiError.notFound("Chat not found");
   }
+
+  // Retrieve workspace context provided by the owner (if any)
+  const ownerContext = await getOwnerContextData(chatDoc.workspaceId);
 
   const messages = await getConversationMessages(chatId, branchId);
   const branchObjId = branchId ? new Types.ObjectId(branchId) : null;
@@ -195,6 +236,16 @@ export async function analyzeConversation(
             status: "Insufficient data",
             explanation: "More messages are needed to assess context quality.",
           },
+          workspaceAlignment: {
+            score: 100,
+            status: ownerContext ? "Aligned" : "Not Applicable",
+            explanation: ownerContext
+              ? `Awaiting chat activity to measure alignment against "${ownerContext.workspaceName}" directives provided by ${ownerContext.ownerName}.`
+              : "Individual personal chat: workspace alignment not applicable.",
+            ownerGuidelinesFound: Boolean(ownerContext),
+            missingOwnerRequirements: [],
+            conflictsWithOwnerDirectives: [],
+          },
           repetitionCount: 0,
           conflictCount: 0,
           unresolvedCount: 0,
@@ -213,13 +264,34 @@ export async function analyzeConversation(
 
   const transcript = formatTranscript(messages);
 
+  const ownerPromptSection = ownerContext
+    ? `
+=== WORKSPACE OWNER CONTEXT & DIRECTIVES ===
+Workspace Name: "${ownerContext.workspaceName}"
+Workspace Owner: ${ownerContext.ownerName}
+${ownerContext.description ? `Workspace Description: ${ownerContext.description}\n` : ""}
+${ownerContext.instructions ? `Owner AI Guidelines & Directives:\n${ownerContext.instructions}\n` : ""}
+${ownerContext.knowledgeBase ? `Owner Project Architecture & Requirements Knowledge Base:\n${ownerContext.knowledgeBase}\n` : ""}
+=== END OF WORKSPACE CONTEXT ===
+
+CRITICAL EVALUATION DIRECTIVE:
+This conversation is an individual member's personal chat session inside this workspace.
+You MUST measure and evaluate the member's chat context directly against the workspace context, architecture, goals, and constraints provided by the workspace owner above:
+1. Workspace Alignment Score (0-100): How closely do the member's requests and the AI's solutions align with the owner's goals, tech stack, and instructions?
+2. Missing Owner Requirements: List any rules, architecture guidelines, or instructions from the owner's context that the member is neglecting or should be adhering to.
+3. Conflicts with Owner Directives: Are there any direct contradictions or divergences between what the member is doing and the owner's explicit workspace directives?
+`
+    : ``;
+
   const systemPrompt = `You are an expert conversation analyst. Your task is to analyze the provided conversation transcript between a User and an AI Assistant.
+${ownerPromptSection}
 Identify:
 1. Current Goal: Is the user's objective clear? Has the apparent goal changed significantly?
 2. Repetition: Did the user and AI repeatedly discuss the same topic?
 3. Contradictions: Did the user or AI make conflicting statements or decisions at different points in the conversation? Always describe them neutrally as "Possible contradiction" and supply both the earlier and later statements. Do not declare which one is right.
 4. Unresolved Items: Identify any pending questions, unconfirmed decisions, incomplete requirements, or unassigned tasks that appear unresolved.
 5. Context Quality: Assess whether the conversation contains enough clear and relevant context to continue the task.
+${ownerContext ? "6. Workspace Alignment: Measure the member's conversation against the owner's directives above." : ""}
 
 You must respond ONLY with a valid JSON object matching this exact schema:
 {
@@ -231,6 +303,13 @@ You must respond ONLY with a valid JSON object matching this exact schema:
   "contextCompleteness": "high" | "medium" | "low",
   "missingContext": ["Item 1", "Item 2"],
   "contextExplanation": "Concise summary of context quality",
+  "workspaceAlignment": {
+    "score": 85,
+    "status": "Aligned" | "Partially Aligned" | "Divergent" | "Not Applicable",
+    "explanation": "Concise evaluation of alignment with owner directives",
+    "missingOwnerRequirements": ["List missing requirements if any"],
+    "conflictsWithOwnerDirectives": ["List direct conflicts with owner rules if any"]
+  },
   "repeatedTopics": [
     {
       "topic": "Name of topic",
@@ -371,6 +450,41 @@ You must respond ONLY with a valid JSON object matching this exact schema:
 
   const activeUnresolvedCount = unresolvedItems.filter((item) => item.status === "open").length;
 
+  // 6. Workspace Alignment mapping (Measured against owner directives)
+  let workspaceAlignment: IWorkspaceAlignment;
+  if (ownerContext) {
+    const rawScore = typeof rawAnalysis.workspaceAlignment?.score === "number"
+      ? rawAnalysis.workspaceAlignment.score
+      : 85;
+    const rawStatus = rawAnalysis.workspaceAlignment?.status;
+    const status: "Aligned" | "Partially Aligned" | "Divergent" =
+      rawStatus === "Divergent"
+        ? "Divergent"
+        : rawStatus === "Partially Aligned" || rawScore < 80
+        ? "Partially Aligned"
+        : "Aligned";
+
+    workspaceAlignment = {
+      score: Math.max(0, Math.min(100, rawScore)),
+      status,
+      explanation:
+        rawAnalysis.workspaceAlignment?.explanation ||
+        `Evaluated against workspace "${ownerContext.workspaceName}" guidelines provided by ${ownerContext.ownerName}.`,
+      ownerGuidelinesFound: true,
+      missingOwnerRequirements: rawAnalysis.workspaceAlignment?.missingOwnerRequirements || [],
+      conflictsWithOwnerDirectives: rawAnalysis.workspaceAlignment?.conflictsWithOwnerDirectives || [],
+    };
+  } else {
+    workspaceAlignment = {
+      score: 100,
+      status: "Not Applicable",
+      explanation: "Personal individual chat: evaluated independently without workspace owner directives.",
+      ownerGuidelinesFound: false,
+      missingOwnerRequirements: [],
+      conflictsWithOwnerDirectives: [],
+    };
+  }
+
   const updatedDoc = await ConversationHealth.findOneAndUpdate(
     { chatId, branchId: branchObjId },
     {
@@ -388,6 +502,7 @@ You must respond ONLY with a valid JSON object matching this exact schema:
           status: contextStatus,
           explanation: rawAnalysis.contextExplanation || "Context evaluation based on clarity and completeness.",
         },
+        workspaceAlignment,
         repetitionCount: repeatedTopics.length,
         conflictCount: contradictions.length,
         unresolvedCount: activeUnresolvedCount,
@@ -417,6 +532,8 @@ export async function optimizeConversation(
     throw ApiError.notFound("Chat not found");
   }
 
+  const ownerContext = await getOwnerContextData(chatDoc.workspaceId);
+
   const messages = await getConversationMessages(chatId, branchId);
   if (messages.length === 0) {
     throw ApiError.badRequest("Cannot optimize an empty conversation");
@@ -424,7 +541,20 @@ export async function optimizeConversation(
 
   const transcript = formatTranscript(messages);
 
+  const ownerSummaryGuidance = ownerContext
+    ? `
+=== WORKSPACE OWNER CONTEXT & REQUIREMENTS ===
+Workspace: "${ownerContext.workspaceName}"
+${ownerContext.instructions ? `Owner Instructions: ${ownerContext.instructions}\n` : ""}
+${ownerContext.knowledgeBase ? `Owner Knowledge Base & Technical Requirements: ${ownerContext.knowledgeBase}\n` : ""}
+=== END OF WORKSPACE CONTEXT ===
+
+This conversation is an individual member's chat in this workspace. Synthesize the member's progress against the owner's goals and requirements.
+`
+    : "";
+
   const systemPrompt = `You are an expert conversation organizer and summarizer.
+${ownerSummaryGuidance}
 Synthesize the conversation into a clean, actionable, structured summary without losing critical context.
 Highlight key decisions, changes in decisions, open questions, and important requirements.
 

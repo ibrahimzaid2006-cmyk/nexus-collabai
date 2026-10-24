@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ImagePlus, Send, Sparkles, X, Mic, MicOff } from "lucide-react";
+import { ImagePlus, Paperclip, Send, Sparkles, X, Mic, MicOff, ChevronDown, Check } from "lucide-react";
 import { useImageUpload, usePromptEnhancer } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
@@ -16,18 +16,56 @@ export function PromptComposer({
   onSend,
   onType,
   sending,
+  selectedModel,
+  onModelChange,
+  externalStartVoice,
+  onVoiceTriggerHandled,
+  initialText,
+  onTextChange,
 }: {
   onSend: (content: string, attachments: MessageAttachment[]) => void;
   onType?: () => void;
   sending: boolean;
+  selectedModel?: string;
+  onModelChange?: (model: string) => void;
+  externalStartVoice?: boolean;
+  onVoiceTriggerHandled?: () => void;
+  initialText?: string;
+  onTextChange?: (text: string) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText || "");
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [refinedPreview, setRefinedPreview] = useState<string | null>(null);
   const [refineError, setRefineError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const modelPickerRef = useRef<HTMLDivElement>(null);
   const currentRefineRequestRef = useRef<number>(0);
   const addNotification = useUIStore((s) => s.addNotification);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (modelPickerRef.current && !modelPickerRef.current.contains(e.target as Node)) {
+        setModelPickerOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (externalStartVoice) {
+      startListening();
+      onVoiceTriggerHandled?.();
+    }
+  }, [externalStartVoice]);
+
+  useEffect(() => {
+    if (initialText !== undefined && initialText !== text) {
+      setText(initialText);
+      baseTextRef.current = initialText;
+    }
+  }, [initialText]);
 
   const textRef = useRef(text);
   useEffect(() => {
@@ -227,7 +265,7 @@ export function PromptComposer({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-ink-700/70 bg-ink-900/60 p-3 backdrop-blur-xl md:p-4">
+    <form onSubmit={handleSubmit} className="border-t border-white/[0.08] bg-[#080b11]/90 p-3 backdrop-blur-xl md:p-4">
       <div className="mx-auto max-w-3xl">
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
@@ -266,11 +304,11 @@ export function PromptComposer({
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Refined Prompt</span>
               </div>
-              <span className="text-[10px] font-mono text-ink-400 bg-ink-950 px-2 py-0.5 rounded border border-ink-800">
+              <span className="text-[10px] font-mono text-ink-400 bg-[#0c1017] px-2 py-0.5 rounded border border-white/[0.08]">
                 {refinedPreview.split(/\s+/).filter(Boolean).length} words • {refinedPreview.length} chars
               </span>
             </div>
-            <div className="max-h-60 sm:max-h-80 overflow-y-auto pr-1 whitespace-pre-wrap text-sm text-ink-100 leading-relaxed font-sans select-text border-y border-ink-800/60 py-2 my-1">
+            <div className="max-h-60 sm:max-h-80 overflow-y-auto pr-1 whitespace-pre-wrap text-sm text-ink-100 leading-relaxed font-sans select-text border-y border-white/[0.06] py-2 my-1">
               {refinedPreview}
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -298,29 +336,13 @@ export function PromptComposer({
           </div>
         )}
 
-        <div className="panel flex items-end gap-2 p-2">
-          <input 
-            ref={fileInputRef} 
-            type="file" 
-            accept="image/*,.pdf,.doc,.docx,.txt" 
-            className="hidden" 
-            onChange={handleFileChange} 
-          />
-          <button
-            type="button"
-            className="btn-ghost !px-2 mb-1"
-            title="Attach file"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={upload.isPending}
-          >
-            {upload.isPending ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
-          </button>
-
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0c1017]/95 shadow-2xl p-2.5 backdrop-blur-xl transition-all focus-within:border-indigo-500/40 focus-within:shadow-[0_0_20px_rgba(99,102,241,0.15)]">
+          {/* Top row: Textarea */}
           <textarea
             ref={textareaRef}
-            className="max-h-40 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-ink-100 outline-none placeholder:text-ink-500"
+            className="w-full max-h-40 resize-none bg-transparent px-2.5 py-1 text-sm text-ink-100 outline-none placeholder:text-ink-500 leading-relaxed font-sans"
             rows={1}
-            placeholder="Message Nexus…"
+            placeholder="Ask anything..."
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -341,32 +363,134 @@ export function PromptComposer({
             }}
           />
 
-          <button
-            type="button"
-            className="btn-ghost !px-2 text-nebula-soft hover:text-nebula-400 mb-1"
-            title="Refine prompt with AI"
-            onClick={handleRefine}
-            disabled={enhance.isPending || !text.trim()}
-          >
-            {enhance.isPending ? <Spinner className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-          </button>
+          {/* Bottom row: Tools & Controls matching Reference Layout */}
+          <div className="flex items-center justify-between border-t border-white/[0.04] pt-2 mt-1">
+            {/* Left Tools */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,.pdf,.doc,.docx,.txt"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.06] transition-colors"
+                title="Attach image"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={upload.isPending}
+              >
+                {upload.isPending ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+              </button>
 
-          <button
-            type="button"
-            className={`btn-ghost !px-2 mb-1 transition-all ${
-              isListening ? "text-red-400 animate-pulse bg-red-500/20 rounded-lg" : "text-ink-400 hover:text-ink-100"
-            }`}
-            title={isListening ? "Listening... click to stop" : "Voice input (Microphone)"}
-            onClick={toggleListening}
-          >
-            {isListening ? <MicOff className="h-4 w-4 text-red-400" /> : <Mic className="h-4 w-4" />}
-          </button>
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.06] transition-colors"
+                title="Attach document or file"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={upload.isPending}
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
 
-          <button type="submit" className="btn-primary !px-3 mb-1" disabled={sending || !text.trim()}>
-            {sending ? <Spinner className="h-4 w-4 !text-ink-950" /> : <Send className="h-4 w-4" />}
-          </button>
+              {/* AI Prompt Refiner Pill Button */}
+              <button
+                type="button"
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${
+                  text.trim()
+                    ? "border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20 hover:border-purple-400/50 shadow-[0_0_10px_rgba(168,85,247,0.2)]"
+                    : "border-white/[0.06] bg-white/[0.02] text-ink-500 hover:text-ink-400"
+                }`}
+                title="Refine prompt with AI"
+                onClick={handleRefine}
+                disabled={enhance.isPending || !text.trim()}
+              >
+                {enhance.isPending ? <Spinner className="h-3 w-3" /> : <Sparkles className="h-3 w-3 text-purple-400" />}
+                <span>AI Prompt Refiner</span>
+              </button>
+
+              {/* Microphone Voice Input */}
+              <button
+                type="button"
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
+                  isListening
+                    ? "bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.6)] animate-pulse"
+                    : "text-ink-400 hover:text-cyan-300 hover:bg-white/[0.06]"
+                }`}
+                title={isListening ? "Listening... click to stop" : "Voice input (Speech to text)"}
+                onClick={toggleListening}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+            </div>
+
+            {/* Right: Model Selector & Send Button */}
+            <div className="flex items-center gap-2">
+              {/* Model Picker Pill Dropdown */}
+              {onModelChange && (
+                <div className="relative" ref={modelPickerRef}>
+                  <button
+                    type="button"
+                    onClick={() => setModelPickerOpen((v) => !v)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-ink-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  >
+                    <span className="truncate max-w-[110px]">
+                      {selectedModel === "openai/gpt-oss-20b" ? "GPT OSS 20B" : "Gemini 3.6 Flash"}
+                    </span>
+                    <ChevronDown className="h-3 w-3 text-ink-400" />
+                  </button>
+
+                  {modelPickerOpen && (
+                    <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl border border-white/[0.1] bg-[#0c1017] p-1.5 shadow-2xl backdrop-blur-xl z-50">
+                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                        Select AI Model
+                      </div>
+                      {[
+                        { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash", badge: "Google" },
+                        { id: "openai/gpt-oss-20b", name: "GPT OSS 20B", badge: "Groq" },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            onModelChange(m.id);
+                            setModelPickerOpen(false);
+                          }}
+                          className={`flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-xs transition-colors text-left ${
+                            (selectedModel || "gemini-3.6-flash") === m.id
+                              ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 font-medium"
+                              : "text-ink-300 hover:bg-white/[0.05] hover:text-white"
+                          }`}
+                        >
+                          <div className="flex flex-col">
+                            <span>{m.name}</span>
+                            <span className="text-[10px] text-ink-500">{m.badge}</span>
+                          </div>
+                          {(selectedModel || "gemini-3.6-flash") === m.id && (
+                            <Check className="h-3.5 w-3.5 text-indigo-400" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(99,102,241,0.6)] transition-all disabled:opacity-40"
+                disabled={sending || !text.trim()}
+              >
+                {sending ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Send className="h-3.5 w-3.5" />}
+                <span>Send</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <p className="mt-1.5 px-1 text-xs text-ink-500">Enter to send, Shift+Enter for a new line.</p>
+        <p className="mt-1 px-2 text-[10px] text-ink-500 text-right">
+          Press Enter to send, Shift+Enter for new line
+        </p>
       </div>
     </form>
   );

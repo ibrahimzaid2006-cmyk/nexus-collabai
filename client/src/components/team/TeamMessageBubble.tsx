@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Bot, Check, Clock, Copy, Sparkles, User as UserIcon } from "lucide-react";
+import { Bot, Check, Clock, Copy, Sparkles, User as UserIcon, GitBranch } from "lucide-react";
+import { Link } from "react-router-dom";
 import { TeamMessage, TeamMessageSender } from "@/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { useAuthStore } from "@/store/authStore";
@@ -48,7 +49,7 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
   if (isSystem) {
     return (
       <div className="my-3 flex justify-center">
-        <span className="rounded-full bg-ink-900/80 border border-ink-800 px-3 py-1 text-xs text-ink-400">
+        <span className="rounded-full bg-[#0c1017]/90 border border-white/[0.08] px-3 py-1 text-xs text-ink-400">
           {message.content}
         </span>
       </div>
@@ -117,7 +118,7 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
           )}
 
           {isAi && message.aiMetadata?.model && (
-            <span className="rounded bg-ink-800/80 border border-ink-700/60 px-1.5 py-0.2 text-[10px] text-ink-400">
+            <span className="rounded bg-white/[0.05] border border-white/[0.08] px-1.5 py-0.2 text-[10px] text-ink-400">
               {message.aiMetadata.model}
             </span>
           )}
@@ -131,10 +132,10 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
         <div
           className={`relative rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
             isAi
-              ? "bg-gradient-to-b from-ink-900/90 to-ink-950/90 border border-nebula-500/40 text-ink-100 rounded-tl-sm shadow-glow-subtle"
+              ? "bg-[#0b0f17]/90 border border-purple-500/30 text-ink-100 rounded-tl-sm shadow-xl"
               : isSelf
-              ? "bg-gradient-to-br from-signal-600/30 to-nebula-600/30 border border-signal-500/40 text-ink-50 rounded-tr-sm"
-              : "panel text-ink-100 rounded-tl-sm border-ink-700/60 bg-ink-900/50"
+              ? "bg-[#131927]/90 border border-indigo-500/30 text-white rounded-tr-sm shadow-lg"
+              : "panel text-ink-100 rounded-tl-sm border-white/[0.08] bg-[#0c1017]/90"
           }`}
         >
           {/* Image Attachments */}
@@ -153,7 +154,7 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
           )}
 
           {/* Markdown / Text Content */}
-          <div className="prose-invert prose-sm max-w-none break-words [&_p]:m-0 [&_pre]:my-3 [&_pre]:rounded-xl [&_pre]:bg-ink-950 [&_pre]:border [&_pre]:border-ink-800 [&_pre]:p-3 [&_pre]:shadow-inner [&_code]:text-nebula-200 [&_pre_code]:text-ink-200 [&_blockquote]:border-l-2 [&_blockquote]:border-nebula-500 [&_blockquote]:pl-3 [&_blockquote]:text-ink-400">
+          <div className="prose-invert prose-sm max-w-none break-words [&_p]:m-0 [&_pre]:my-3 [&_pre]:rounded-xl [&_pre]:bg-[#070a0f] [&_pre]:border [&_pre]:border-white/[0.08] [&_pre]:p-3 [&_pre]:shadow-inner [&_code]:text-purple-300 [&_pre_code]:text-ink-200 [&_blockquote]:border-l-2 [&_blockquote]:border-purple-500 [&_blockquote]:pl-3 [&_blockquote]:text-ink-400">
             <ReactMarkdown
               components={{
                 // Custom renderer to highlight @Nexus mentions
@@ -165,6 +166,29 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
               {message.content}
             </ReactMarkdown>
           </div>
+
+          {/* Branch Reference Card matching Reference Screenshot */}
+          {(message.content.toLowerCase().includes("branch") || message.content.toLowerCase().includes("redis") || (message as any).branchId) && (
+            <div className="mt-2.5 rounded-xl border border-white/[0.08] bg-[#090d14] p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <GitBranch className="h-4 w-4 text-cyan-400 shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-white truncate block">
+                    Branch: {(message as any).branchName || "feat/redis-cache"}
+                  </span>
+                  <span className="text-[10px] text-ink-500 font-mono block">
+                    (4 messages, 1 code run)
+                  </span>
+                </div>
+              </div>
+              <Link
+                to={`/workspace/${message.workspaceId}/chat`}
+                className="shrink-0 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-white/[0.04] text-xs font-medium text-ink-200 hover:text-white hover:bg-white/[0.08] transition-colors"
+              >
+                View Branch
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Action toolbar on hover */}

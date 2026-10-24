@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
+import { assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import * as savedImageService from "./savedImage.service";
 
 export const saveImageSchema = z.object({
@@ -43,6 +44,10 @@ export const saveImageHandler = asyncHandler(async (req: Request, res: Response)
     throw ApiError.unauthorized("Authentication required to save images");
   }
 
+  if (req.body.workspaceId) {
+    await assertWorkspaceAccess(req.body.workspaceId, userId);
+  }
+
   const result = await savedImageService.saveImage({
     userId,
     ...req.body,
@@ -72,6 +77,10 @@ export const listSavedImagesHandler = asyncHandler(async (req: Request, res: Res
     page?: string;
     limit?: string;
   };
+
+  if (workspaceId) {
+    await assertWorkspaceAccess(workspaceId, userId);
+  }
 
   const parsedPage = page ? parseInt(page, 10) : 1;
   const parsedLimit = limit ? parseInt(limit, 10) : 50;

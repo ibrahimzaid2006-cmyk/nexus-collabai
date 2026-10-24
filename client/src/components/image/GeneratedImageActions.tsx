@@ -126,15 +126,15 @@ export function GeneratedImageActions({
             className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
               isSaved
                 ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300"
-                : "bg-ink-800/90 hover:bg-ink-700/90 border border-ink-700/80 text-ink-200 hover:text-white hover:border-signal/50"
+                : "bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-ink-200 hover:text-white hover:border-cyan-500/40"
             }`}
           >
             {saveMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-nebula-400" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-400" />
             ) : isSaved ? (
               <Check className="h-3.5 w-3.5 text-emerald-400" />
             ) : (
-              <Bookmark className="h-3.5 w-3.5 text-signal-400" />
+              <Bookmark className="h-3.5 w-3.5 text-cyan-400" />
             )}
             <span>{isSaved ? "Saved" : "Save to Library"}</span>
           </button>
@@ -144,12 +144,12 @@ export function GeneratedImageActions({
             onClick={handleDownload}
             disabled={downloading}
             title="Download image file"
-            className="flex items-center gap-1.5 rounded-lg bg-ink-800/90 hover:bg-ink-700/90 border border-ink-700/80 px-2.5 py-1.5 text-xs font-medium text-ink-200 hover:text-white hover:border-nebula-500/50 transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] px-2.5 py-1.5 text-xs font-medium text-ink-200 hover:text-white hover:border-purple-500/40 transition-all"
           >
             {downloading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-nebula-400" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-400" />
             ) : (
-              <Download className="h-3.5 w-3.5 text-nebula-400" />
+              <Download className="h-3.5 w-3.5 text-purple-400" />
             )}
             <span>{downloading ? "Downloading..." : "Download"}</span>
           </button>
@@ -158,7 +158,7 @@ export function GeneratedImageActions({
           <button
             onClick={handleOpenViewer}
             title="View full resolution image"
-            className="flex items-center gap-1.5 rounded-lg bg-ink-800/90 hover:bg-ink-700/90 border border-ink-700/80 px-2.5 py-1.5 text-xs font-medium text-ink-200 hover:text-white hover:border-ink-500 transition-all"
+            className="flex items-center gap-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] px-2.5 py-1.5 text-xs font-medium text-ink-200 hover:text-white hover:border-white/20 transition-all"
           >
             <Maximize2 className="h-3.5 w-3.5 text-ink-400" />
             <span>Full Size</span>

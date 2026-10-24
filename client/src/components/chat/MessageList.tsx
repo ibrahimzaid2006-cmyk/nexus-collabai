@@ -99,7 +99,7 @@ export function MessageList({
         {messageGroups.map((group, i) => (
           <div key={`group-${i}`}>
             <div className="flex justify-center my-6">
-              <span className="text-xs font-medium text-ink-500 bg-ink-900/50 px-3 py-1 rounded-full border border-ink-800">
+              <span className="text-xs font-medium text-ink-400 bg-[#0c1017]/90 px-3 py-1 rounded-full border border-white/[0.08] shadow-sm">
                 {formatDateDivider(group.date)}
               </span>
             </div>
@@ -114,7 +114,7 @@ export function MessageList({
       {showScrollToBottom && (
         <button
           onClick={scrollToBottom}
-          className="fixed bottom-24 right-8 p-3 rounded-full bg-ink-800 border border-ink-600 text-ink-200 shadow-glow hover:bg-ink-700 hover:text-white transition-all z-10 flex items-center justify-center"
+          className="fixed bottom-24 right-8 p-3 rounded-full bg-[#0c1017] border border-cyan-500/40 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:border-cyan-400 hover:text-white transition-all z-10 flex items-center justify-center"
           title="Jump to bottom"
         >
           <ArrowDown className="h-5 w-5" />

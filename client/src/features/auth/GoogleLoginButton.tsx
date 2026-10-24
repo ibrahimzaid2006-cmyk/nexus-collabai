@@ -9,6 +9,7 @@ declare global {
         id: {
           initialize: (config: Record<string, unknown>) => void;
           renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+          prompt?: (momentListener?: (notification: unknown) => void) => void;
         };
       };
     };

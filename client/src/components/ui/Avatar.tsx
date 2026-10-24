@@ -2,6 +2,7 @@ interface AvatarProps {
   name: string;
   src?: string;
   size?: number;
+  className?: string;
 }
 
 const PALETTE = ["#5B8CFF", "#5FD3A6", "#F2B25C", "#E17E9A", "#9E8CFB"];
@@ -11,7 +12,7 @@ function colorFor(name: string) {
   return PALETTE[sum % PALETTE.length];
 }
 
-export function Avatar({ name, src, size = 32 }: AvatarProps) {
+export function Avatar({ name, src, size = 32, className = "" }: AvatarProps) {
   if (src) {
     return (
       <img
@@ -19,7 +20,7 @@ export function Avatar({ name, src, size = 32 }: AvatarProps) {
         alt={name}
         width={size}
         height={size}
-        className="rounded-full object-cover"
+        className={`rounded-full object-cover ${className}`}
         style={{ width: size, height: size }}
       />
     );
@@ -33,7 +34,7 @@ export function Avatar({ name, src, size = 32 }: AvatarProps) {
 
   return (
     <div
-      className="flex items-center justify-center rounded-full font-medium text-ink-950"
+      className={`flex items-center justify-center rounded-full font-medium text-ink-950 ${className}`}
       style={{ width: size, height: size, backgroundColor: colorFor(name), fontSize: size * 0.4 }}
     >
       {initials}

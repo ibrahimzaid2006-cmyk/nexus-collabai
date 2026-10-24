@@ -32,5 +32,17 @@ export async function listWorkspacesForUser(userId: string) {
   }
 
   const roleByWorkspace = new Map(memberships.map((m) => [String(m.workspaceId), m.role]));
-  return workspaces.map((w) => ({ ...w, myRole: roleByWorkspace.get(String(w._id)) ?? "owner" }));
+
+  // Calculate actual member count for each workspace
+  const memberCounts = await WorkspaceMember.aggregate([
+    { $match: { workspaceId: { $in: workspaceIds } } },
+    { $group: { _id: "$workspaceId", count: { $sum: 1 } } },
+  ]);
+  const countByWorkspace = new Map(memberCounts.map((c) => [String(c._id), c.count as number]));
+
+  return workspaces.map((w) => ({
+    ...w,
+    myRole: roleByWorkspace.get(String(w._id)) ?? "owner",
+    memberCount: countByWorkspace.get(String(w._id)) ?? 1,
+  }));
 }

@@ -21,14 +21,14 @@ export function ItemSummaryModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="panel w-full max-w-lg overflow-hidden border border-ink-700/80 bg-ink-900/95 p-0 shadow-2xl"
+        className="panel w-full max-w-lg overflow-hidden border border-white/[0.08] bg-[#0c1017]/95 p-0 shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-ink-800/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <HelpCircle className="h-4 w-4" />
             </div>
             <div>
@@ -36,14 +36,14 @@ export function ItemSummaryModal({
               <p className="text-xs text-ink-400">Review details of this unresolved conversation item</p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-800 hover:text-white" aria-label="Close">
+          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 hover:bg-white/[0.06] hover:text-white" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-4 p-6 text-sm">
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1 rounded-md bg-ink-800 px-2 py-0.5 text-xs font-medium text-ink-300 capitalize">
+            <span className="flex items-center gap-1 rounded-md bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 text-xs font-medium text-ink-300 capitalize">
               <Tag className="h-3 w-3" /> {item.category}
             </span>
             <span
@@ -51,7 +51,7 @@ export function ItemSummaryModal({
                 item.status === "resolved"
                   ? "bg-emerald-950/60 text-emerald-400"
                   : item.status === "ignored"
-                  ? "bg-ink-800 text-ink-400"
+                  ? "bg-white/[0.06] text-ink-400"
                   : "bg-amber-950/60 text-amber-300"
               }`}
             >
@@ -59,23 +59,23 @@ export function ItemSummaryModal({
             </span>
           </div>
 
-          <div className="rounded-xl border border-ink-800 bg-ink-950/40 p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#070a0f] p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-1.5">Unresolved Item</h3>
             <p className="text-ink-100 font-medium">{item.text}</p>
           </div>
 
           {item.context && (
-            <div className="rounded-xl border border-ink-800/60 bg-ink-950/20 p-4">
+            <div className="rounded-xl border border-white/[0.06] bg-[#070a0f]/60 p-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-1.5">Context & Origin</h3>
               <p className="text-xs text-ink-300 leading-relaxed">{item.context}</p>
             </div>
           )}
 
-          <div className="rounded-lg bg-ink-950/40 p-3 text-xs text-ink-400 border border-ink-800/40">
+          <div className="rounded-lg bg-[#070a0f]/40 p-3 text-xs text-ink-400 border border-white/[0.06]">
             💡 This summary is informational. You can mark this item as resolved or ignored below without modifying the chat history.
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-ink-800/60">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
             {onIgnore && item.status !== "ignored" && (
               <button
                 onClick={() => {

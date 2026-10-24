@@ -15,9 +15,20 @@ export function Dropdown({ trigger, items }: DropdownProps) {
         setOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    if (open) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   return (
     <div className="relative inline-block" ref={ref}>
@@ -25,7 +36,7 @@ export function Dropdown({ trigger, items }: DropdownProps) {
         {trigger}
       </div>
       {open && (
-        <div className="panel absolute z-50 mt-2 w-48 min-w-[12rem] right-0 p-1 flex flex-col shadow-xl">
+        <div className="panel absolute z-50 mt-2 w-48 min-w-[12rem] right-0 p-1.5 flex flex-col shadow-2xl border border-white/[0.08] bg-[#0c1017]/95 backdrop-blur-xl rounded-xl animate-in fade-in zoom-in-95 duration-150 transition-all">
           {items.map((item, i) => (
             <button
               key={i}
@@ -33,10 +44,10 @@ export function Dropdown({ trigger, items }: DropdownProps) {
                 item.onClick();
                 setOpen(false);
               }}
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm text-left transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left transition-colors ${
                 item.danger
-                  ? "text-red-400 hover:bg-red-400/10"
-                  : "text-ink-200 hover:bg-ink-800 hover:text-white"
+                  ? "text-red-400 hover:bg-red-500/10"
+                  : "text-ink-200 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               {item.icon}

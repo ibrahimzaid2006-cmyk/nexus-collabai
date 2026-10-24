@@ -16,7 +16,7 @@ export function SharedFileLibrary({ workspaceId, files = [], canManage }: Props)
 
   const getIcon = (mime?: string) => {
     if (mime?.startsWith("image/")) return <Image className="h-5 w-5 text-nebula-400" />;
-    if (mime?.includes("javascript") || mime?.includes("json")) return <Code className="h-5 w-5 text-aurora-400" />;
+    if (mime?.includes("javascript") || mime?.includes("json")) return <Code className="h-5 w-5 text-cyan-400" />;
     return <FileText className="h-5 w-5 text-signal-400" />;
   };
 

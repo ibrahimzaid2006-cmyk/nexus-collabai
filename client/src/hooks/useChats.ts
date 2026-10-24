@@ -37,14 +37,20 @@ export function useCreateChat() {
   });
 }
 
-export function useUpdateChat(workspaceId: string) {
+export function useUpdateChat(workspaceId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ chatId, ...patch }: { chatId: string; title?: string; isPinned?: boolean; model?: string }) => {
       const { data } = await api.patch<{ chat: Chat }>(`/api/chats/${chatId}`, patch);
       return data.chat;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats", workspaceId] }),
+    onSuccess: (chat) => {
+      queryClient.invalidateQueries({ queryKey: ["chats"] });
+      if (workspaceId) {
+        queryClient.invalidateQueries({ queryKey: ["chats", workspaceId] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["chats", "detail", chat._id] });
+    },
   });
 }
 
@@ -54,6 +60,11 @@ export function useDeleteChat(workspaceId: string) {
     mutationFn: async (chatId: string) => {
       await api.delete(`/api/chats/${chatId}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chats", workspaceId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["chats"] });
+      if (workspaceId) {
+        queryClient.invalidateQueries({ queryKey: ["chats", workspaceId] });
+      }
+    },
   });
 }

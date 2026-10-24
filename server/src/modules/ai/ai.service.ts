@@ -2,6 +2,8 @@ import { Types } from "mongoose";
 import { AIGeneration, Branch, Message, Chat, Workspace, WorkspaceContext } from "../../models";
 import { getProvider } from "./providers/ProviderFactory";
 import { ChatMessage } from "./providers/AIProvider";
+import { env } from "../../config/env";
+import { logger } from "../../config/logger";
 
 const SYSTEM_INSTRUCTIONS =
   "You are the AI assistant inside Nexus CollabAI, a collaborative chat platform. " +
@@ -135,9 +137,23 @@ export async function generateChatReply({
   });
 
   const providerName = isGroqModel(model) ? "groq" : "gemini";
-  const provider = getProvider(providerName);
-  const result = await provider.generateResponse(context, { model });
-  return result;
+  try {
+    const provider = getProvider(providerName);
+    const result = await provider.generateResponse(context, { model });
+    return result;
+  } catch (primaryErr: any) {
+    if (providerName === "gemini" && env.groqApiKey) {
+      logger.warn({ primaryErr: primaryErr?.message }, "Gemini generation failed; falling back to Groq Llama 3.3");
+      try {
+        const fallbackProvider = getProvider("groq");
+        const fallbackResult = await fallbackProvider.generateResponse(context, { model: "openai/gpt-oss-20b" });
+        return fallbackResult;
+      } catch (fallbackErr: any) {
+        logger.error({ fallbackErr: fallbackErr?.message }, "Groq fallback also failed");
+      }
+    }
+    throw primaryErr;
+  }
 }
 
 export async function logGeneration(

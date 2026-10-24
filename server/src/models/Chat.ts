@@ -23,5 +23,6 @@ const chatSchema = new Schema<IChat>(
 );
 
 chatSchema.index({ updatedAt: -1 });
+chatSchema.index({ workspaceId: 1, createdBy: 1, isPinned: -1, updatedAt: -1 });
 
 export const Chat = model<IChat>("Chat", chatSchema);

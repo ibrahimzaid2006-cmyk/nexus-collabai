@@ -1,5 +1,5 @@
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { FolderOpen, Pin, Plus, Search, SearchCode, MoreVertical, Edit2, Trash2, GitBranch, ChevronDown, ChevronRight, Lock, MessagesSquare } from "lucide-react";
+import { FolderOpen, Pin, Plus, Search, SearchCode, MoreVertical, Edit2, Trash2, GitBranch, ChevronDown, ChevronRight, Lock, MessagesSquare, MessageSquare, Users, Folder, PanelLeftClose } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { useChats, useCreateChat, useUpdateChat, useDeleteChat } from "@/hooks/useChats";
 import { useWorkspace } from "@/hooks/useWorkspaces";
@@ -32,7 +32,15 @@ function getRelativeTime(dateString: string) {
 
 type TabType = "all" | "pinned" | "recent";
 
-export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; basePath: string }) {
+export function ChatSidebar({
+  workspaceId,
+  basePath,
+  onSwitchToWorkspaces,
+}: {
+  workspaceId: string;
+  basePath: string;
+  onSwitchToWorkspaces?: () => void;
+}) {
   const { sidebarOpen } = useUIStore();
   const { chatId: activeChatId, branchId: activeBranchId } = useParams();
   const navigate = useNavigate();
@@ -72,49 +80,58 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
   if (!sidebarOpen) return null;
 
   return (
-    <aside className="flex h-full w-72 flex-col border-r border-ink-700/70 bg-ink-900/60 backdrop-blur-xl">
-      <div className="p-3 border-b border-ink-700/70">
-        <button
-          className="btn-primary w-full flex items-center justify-center gap-2 mb-3"
-          onClick={handleCreateChat}
-          disabled={createChat.isPending}
-        >
-          <Plus className="h-4 w-4" /> {createChat.isPending ? "Creating..." : "New Chat"}
-        </button>
+    <aside className="flex h-full w-64 flex-col border-r border-white/[0.06] bg-[#0c1017]/95 backdrop-blur-xl shrink-0 select-none">
+      {/* Header & Controls matching Reference Screenshot */}
+      <div className="p-3 border-b border-white/[0.06] space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-display font-semibold text-white tracking-tight">
+            Chats
+          </h2>
+          <button
+            className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 shadow-[0_0_12px_rgba(99,102,241,0.4)] transition-all active:scale-[0.98]"
+            onClick={handleCreateChat}
+            disabled={createChat.isPending}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{createChat.isPending ? "Creating..." : "New Chat"}</span>
+          </button>
+        </div>
 
-        <div className="relative mb-3">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ink-500" />
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-500" />
           <input
-            className="input pl-8 w-full"
+            className="w-full rounded-lg bg-white/[0.03] border border-white/[0.08] focus:border-indigo-500/50 pl-8 pr-3 py-1.5 text-xs text-ink-100 placeholder:text-ink-500 focus:outline-none transition-colors"
             placeholder="Search chats..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
 
-        <div className="flex bg-ink-950 p-1 rounded-lg">
+        <div className="flex bg-[#080b11] border border-white/[0.08] p-1 rounded-xl">
           {(["all", "pinned", "recent"] as TabType[]).map((tab) => (
             <button
               key={tab}
-              className={`flex-1 text-xs py-1.5 capitalize rounded-md transition ${
-                activeTab === tab ? "bg-ink-800 text-ink-100" : "text-ink-400 hover:text-ink-200"
+              className={`flex-1 text-xs py-1 font-medium capitalize rounded-lg transition-all ${
+                activeTab === tab
+                  ? "bg-[#1e293b] text-white shadow-sm font-semibold"
+                  : "text-ink-400 hover:text-ink-200"
               }`}
               onClick={() => setActiveTab(tab)}
             >
-              {tab}
+              {tab === "all" ? "All" : tab === "pinned" ? "Pinned" : "Recent"}
             </button>
           ))}
         </div>
       </div>
 
       {isCollaborative && (
-        <div className="px-2 py-1.5 border-b border-ink-700/70">
+        <div className="px-2.5 py-2 border-b border-white/[0.06]">
           <Link
             to={`/workspace/${workspaceId}?tab=team`}
-            className="flex items-center justify-between rounded-lg bg-signal-500/10 hover:bg-signal-500/20 border border-signal-500/20 px-3 py-2 text-xs font-medium text-signal-300 transition-colors"
+            className="flex items-center justify-between rounded-lg bg-cyan-950/25 hover:bg-cyan-950/50 border border-cyan-500/20 px-3 py-2 text-xs font-medium text-cyan-300 transition-colors shadow-[0_0_10px_rgba(6,182,212,0.1)]"
           >
             <div className="flex items-center gap-2">
-              <MessagesSquare className="h-4 w-4 text-signal-400" />
+              <MessagesSquare className="h-4 w-4 text-cyan-400" />
               <span>Workspace Team Chat</span>
             </div>
             <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -122,22 +139,29 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b border-ink-700/70 px-2 py-1.5">
-        <Link to={`/workspace/${workspaceId}/search`} className="btn-ghost flex-1 !justify-start gap-2 !px-2 text-xs">
-          <SearchCode className="h-3.5 w-3.5" /> Search chat
+      <div className="flex items-center gap-1 border-b border-white/[0.06] px-2.5 py-1.5">
+        <Link
+          to={`/workspace/${workspaceId}/search`}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04] transition-colors"
+        >
+          <SearchCode className="h-3.5 w-3.5" /> Search
         </Link>
-        <Link to={`/workspace/${workspaceId}/library`} className="btn-ghost flex-1 !justify-start gap-2 !px-2 text-xs">
+        <Link
+          to={`/workspace/${workspaceId}/library`}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-xs text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04] transition-colors"
+        >
           <FolderOpen className="h-3.5 w-3.5" /> Library
         </Link>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      {/* Chat List */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {isLoading ? (
           <div className="flex justify-center py-6">
             <Spinner />
           </div>
         ) : filteredChats.length === 0 ? (
-          <p className="px-2 py-4 text-sm text-ink-500 text-center">No chats found.</p>
+          <p className="px-2 py-4 text-xs text-ink-500 text-center">No chats found.</p>
         ) : (
           <div className="flex flex-col gap-1">
             {filteredChats.map((chat) => (
@@ -152,6 +176,39 @@ export function ChatSidebar({ workspaceId, basePath }: { workspaceId: string; ba
             ))}
           </div>
         )}
+      </div>
+
+      {/* Bottom Workspace Switch Card */}
+      <div className="p-2.5 border-t border-white/[0.06] bg-[#090d14]/90">
+        <button
+          onClick={() => {
+            if (onSwitchToWorkspaces) {
+              onSwitchToWorkspaces();
+            } else {
+              navigate("/dashboard");
+            }
+          }}
+          className="w-full group flex items-center justify-between p-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-cyan-500/30 transition-all text-left"
+          title="Switch Workspace"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-cyan-500/20 to-indigo-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              {isCollaborative ? <Users className="h-4 w-4" /> : <Folder className="h-4 w-4" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-ink-100 truncate group-hover:text-cyan-300 transition-colors">
+                {wsData?.workspace.name || "Personal Space"}
+              </div>
+              <div className="text-[10px] text-ink-400 truncate flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                <span>{isCollaborative ? "Team Workspace" : "Personal Workspace"}</span>
+              </div>
+            </div>
+          </div>
+          <div className="p-1 rounded-md text-ink-400 group-hover:text-white transition-colors">
+            <ChevronRight className="h-3.5 w-3.5" />
+          </div>
+        </button>
       </div>
     </aside>
   );
@@ -261,29 +318,31 @@ function ChatListItem({
   return (
     <div className="flex flex-col">
       <div
-        className={`group relative flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition ${
+        className={`group relative flex items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-all ${
           isMainActive
-            ? "bg-signal-dim text-signal-soft"
+            ? "bg-[#0f1422] text-white font-medium border border-cyan-400/80 shadow-[0_0_15px_rgba(6,182,212,0.25)] ring-1 ring-cyan-400/30"
             : hasActiveChildBranch
-            ? "bg-ink-800/80 text-ink-200"
-            : "text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+            ? "bg-white/[0.05] text-ink-100 border border-white/[0.06]"
+            : "text-ink-300 hover:bg-white/[0.04] hover:text-white border border-transparent"
         }`}
       >
         <Link
           to={`${basePath}/${chat._id}`}
-          className="flex flex-1 items-center gap-2 overflow-hidden min-w-0"
+          className="flex flex-1 flex-col overflow-hidden min-w-0 pr-1"
         >
-          {chat.isPinned && <Pin className="h-3 w-3 shrink-0 text-signal-soft" />}
-          <span className="truncate font-medium">{chat.title}</span>
-          {branches.length > 0 && (
-            <span
-              className="flex items-center gap-0.5 text-[10px] font-medium text-branch bg-branch/15 border border-branch/30 px-1 py-0.5 rounded shrink-0"
-              title={`${branches.length} ${branches.length === 1 ? "branch" : "branches"}`}
-            >
-              <GitBranch className="h-2.5 w-2.5" />
-              {branches.length}
+          <div className="flex items-center gap-2 truncate">
+            {chat.isPinned && <Pin className="h-3 w-3 shrink-0 text-cyan-400" />}
+            <span className="truncate font-semibold text-white">{chat.title}</span>
+          </div>
+          <div className="flex items-center gap-1.5 mt-1.5">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-medium">
+              <GitBranch className="h-2.5 w-2.5 text-cyan-400" />
+              <span>main</span>
             </span>
-          )}
+            {branches.length > 0 && (
+              <span className="text-[10px] text-ink-500 font-mono">({branches.length} {branches.length === 1 ? "branch" : "branches"})</span>
+            )}
+          </div>
         </Link>
 
         <div className="flex items-center gap-1 shrink-0 ml-1">
@@ -294,7 +353,7 @@ function ChatListItem({
                 e.stopPropagation();
                 setIsExpanded((prev) => !prev);
               }}
-              className="p-0.5 text-ink-400 hover:text-ink-200 rounded transition"
+              className="p-0.5 text-ink-400 hover:text-cyan-300 rounded transition"
               title={isExpanded ? "Collapse branches" : "Expand branches"}
             >
               {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -308,7 +367,7 @@ function ChatListItem({
           <div className="hidden group-hover:flex" onClick={(e) => e.preventDefault()}>
             <Dropdown
               trigger={
-                <button className="p-0.5 text-ink-400 hover:text-ink-100 rounded hover:bg-ink-700 transition">
+                <button className="p-0.5 text-ink-400 hover:text-white rounded hover:bg-white/[0.06] transition">
                   <MoreVertical className="h-3.5 w-3.5" />
                 </button>
               }
@@ -337,24 +396,24 @@ function ChatListItem({
 
       {/* Nested Branches List */}
       {isExpanded && branches.length > 0 && (
-        <div className="ml-3 pl-2 border-l-2 border-ink-800/80 my-0.5 flex flex-col gap-0.5">
+        <div className="ml-3 pl-2 border-l border-cyan-500/20 my-0.5 flex flex-col gap-0.5">
           {branches.map(({ branch, depth }) => {
             const isBranchActive = isChatActive && activeBranchId === branch._id;
             return (
               <div
                 key={branch._id}
-                className={`group/branch relative flex items-center justify-between rounded-md py-1.5 px-2 text-xs transition ${
+                className={`group/branch relative flex items-center justify-between rounded-md py-1 px-2 text-xs transition ${
                   isBranchActive
-                    ? "bg-branch/20 text-branch-200 font-medium"
-                    : "text-ink-400 hover:text-ink-200 hover:bg-ink-800/60"
+                    ? "bg-cyan-500/20 text-cyan-200 font-medium border-l-2 border-cyan-400"
+                    : "text-ink-400 hover:text-ink-200 hover:bg-white/[0.03]"
                 }`}
-                style={{ paddingLeft: `${Math.max(8, depth * 10 + 8)}px` }}
+                style={{ paddingLeft: `${Math.max(8, depth * 8 + 8)}px` }}
               >
                 <Link
                   to={`${basePath}/${chat._id}/branch/${branch._id}`}
                   className="flex flex-1 items-center gap-1.5 overflow-hidden truncate transition"
                 >
-                  <GitBranch className={`h-3 w-3 shrink-0 ${isBranchActive ? "text-branch" : "text-ink-500"}`} />
+                  <GitBranch className={`h-3 w-3 shrink-0 ${isBranchActive ? "text-cyan-400" : "text-ink-500"}`} />
                   <span className="truncate">{branch.name}</span>
                   {branch.visibility === "private" && (
                     <span title="Private branch"><Lock className="h-2.5 w-2.5 text-ink-500 shrink-0" /></span>
@@ -363,7 +422,7 @@ function ChatListItem({
 
                 <div className="flex items-center gap-1 shrink-0 ml-1">
                   {isBranchActive && (
-                    <span className="text-[9px] font-semibold text-branch bg-branch/20 px-1 py-0.2 rounded border border-branch/30">
+                    <span className="text-[9px] font-semibold text-cyan-300 bg-cyan-500/20 px-1 py-0.2 rounded border border-cyan-500/40">
                       active
                     </span>
                   )}

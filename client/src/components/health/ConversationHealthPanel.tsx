@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Repeat,
   HelpCircle,
-  Sparkles,
   RefreshCw,
   CheckCircle2,
   Eye,
@@ -12,15 +11,14 @@ import {
   Ban,
   ArrowRight,
   Info,
+  Compass,
 } from "lucide-react";
 import {
   useConversationHealth,
   useAnalyzeConversation,
-  useOptimizeConversation,
   useUpdateHealthItem,
 } from "@/hooks/useConversationHealth";
 import { UnresolvedItemFinding } from "@/types";
-import { OptimizationModal } from "./OptimizationModal";
 import { ItemSummaryModal } from "./ItemSummaryModal";
 
 interface ConversationHealthPanelProps {
@@ -31,27 +29,12 @@ interface ConversationHealthPanelProps {
 export function ConversationHealthPanel({ chatId, branchId }: ConversationHealthPanelProps) {
   const { data: health, isLoading } = useConversationHealth(chatId, branchId);
   const analyzeMutation = useAnalyzeConversation(chatId, branchId);
-  const optimizeMutation = useOptimizeConversation(chatId, branchId);
   const updateItemMutation = useUpdateHealthItem(chatId, branchId);
 
-  const [optimizationModalOpen, setOptimizationModalOpen] = useState(false);
   const [selectedSummaryItem, setSelectedSummaryItem] = useState<UnresolvedItemFinding | null>(null);
 
   const handleAnalyze = () => {
     analyzeMutation.mutate();
-  };
-
-  const handleOptimize = async () => {
-    if (health?.optimizationSummary) {
-      setOptimizationModalOpen(true);
-    } else {
-      try {
-        await optimizeMutation.mutateAsync();
-        setOptimizationModalOpen(true);
-      } catch (err) {
-        console.error("Failed to generate optimization summary:", err);
-      }
-    }
   };
 
   const handleItemAction = (itemId: string, action: "resolve" | "ignore" | "open") => {
@@ -78,39 +61,21 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
           Audit conversation flow for goal clarity, repeated topics, conflicting decisions, and unresolved tasks.
         </p>
 
-        <div className="flex items-center gap-2 pt-1">
+        <div className="pt-1">
           <button
             onClick={handleAnalyze}
             disabled={analyzeMutation.isPending}
-            className="btn-primary flex-1 justify-center text-xs py-1.5"
+            className="btn-primary w-full justify-center text-xs py-2 shadow-glow"
           >
             {analyzeMutation.isPending ? (
               <>
                 <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                Analyzing...
+                Analyzing Conversation...
               </>
             ) : (
               <>
                 <Activity className="h-3.5 w-3.5 mr-1.5" />
                 Analyze Conversation
-              </>
-            )}
-          </button>
-
-          <button
-            onClick={handleOptimize}
-            disabled={optimizeMutation.isPending}
-            className="btn-secondary flex-1 justify-center text-xs py-1.5 text-emerald-400 hover:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
-          >
-            {optimizeMutation.isPending ? (
-              <>
-                <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                Optimizing...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
-                Optimize Conversation
               </>
             )}
           </button>
@@ -127,8 +92,8 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
 
       {/* Not analyzed yet banner */}
       {!isLoading && !health && (
-        <div className="rounded-xl border border-dashed border-ink-800 p-6 text-center space-y-2">
-          <Activity className="h-8 w-8 text-ink-600 mx-auto" />
+        <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#0c1017]/40 p-6 text-center space-y-2">
+          <Activity className="h-8 w-8 text-cyan-500/40 mx-auto" />
           <p className="text-xs font-medium text-ink-300">No health analysis performed yet</p>
           <p className="text-[11px] text-ink-500 max-w-xs mx-auto">
             Click <strong>Analyze Conversation</strong> to evaluate goal clarity, context quality, and open questions.
@@ -140,7 +105,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
       {health && (
         <div className="space-y-4">
           {/* Transparent Metrics Card */}
-          <div className="panel p-3.5 space-y-3 bg-ink-950/40 border border-ink-800/80">
+          <div className="panel p-3.5 space-y-3 bg-[#0c1017]/90 border border-white/[0.08]">
             {/* Goal Clarity */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
@@ -186,7 +151,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
             </div>
 
             {/* Context Quality */}
-            <div className="space-y-1 pt-2 border-t border-ink-800/60">
+            <div className="space-y-1 pt-2 border-t border-white/[0.06]">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-ink-300 font-medium">Context quality</span>
                 <div className="flex items-center gap-1.5">
@@ -206,7 +171,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                   </span>
                 </div>
               </div>
-              <div className="h-1.5 w-full bg-ink-800/70 rounded-full overflow-hidden">
+              <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-500 ${
                     health.metrics.contextQuality.score >= 75
@@ -225,17 +190,89 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
               )}
             </div>
 
+            {/* Workspace Owner Alignment Section (When evaluated in workspace with owner directives) */}
+            {health.metrics.workspaceAlignment?.ownerGuidelinesFound &&
+              health.metrics.workspaceAlignment.status !== "Not Applicable" && (
+                <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-ink-300 font-medium flex items-center gap-1.5">
+                      <Compass className="h-3.5 w-3.5 text-indigo-400" />
+                      Owner Context Alignment
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          health.metrics.workspaceAlignment.status === "Aligned"
+                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                            : health.metrics.workspaceAlignment.status === "Partially Aligned"
+                            ? "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                            : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                        }`}
+                      >
+                        {health.metrics.workspaceAlignment.status}
+                      </span>
+                      <span className="font-mono font-bold text-ink-100">
+                        {health.metrics.workspaceAlignment.score}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-500 ${
+                        health.metrics.workspaceAlignment.score >= 80
+                          ? "bg-emerald-400"
+                          : health.metrics.workspaceAlignment.score >= 60
+                          ? "bg-amber-400"
+                          : "bg-rose-400"
+                      }`}
+                      style={{ width: `${health.metrics.workspaceAlignment.score}%` }}
+                    />
+                  </div>
+                  {health.metrics.workspaceAlignment.explanation && (
+                    <p className="text-[11px] text-ink-400 pt-0.5 leading-relaxed">
+                      {health.metrics.workspaceAlignment.explanation}
+                    </p>
+                  )}
+                  {health.metrics.workspaceAlignment.missingOwnerRequirements &&
+                    health.metrics.workspaceAlignment.missingOwnerRequirements.length > 0 && (
+                      <div className="mt-2 p-2 rounded-lg bg-amber-500/5 border border-amber-500/20 space-y-1">
+                        <span className="text-[10px] font-semibold text-amber-300 uppercase tracking-wider block">
+                          Missing Workspace Directives ({health.metrics.workspaceAlignment.missingOwnerRequirements.length})
+                        </span>
+                        <ul className="text-[11px] text-amber-200/90 list-disc list-inside space-y-0.5">
+                          {health.metrics.workspaceAlignment.missingOwnerRequirements.map((req, idx) => (
+                            <li key={idx}>{req}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  {health.metrics.workspaceAlignment.conflictsWithOwnerDirectives &&
+                    health.metrics.workspaceAlignment.conflictsWithOwnerDirectives.length > 0 && (
+                      <div className="mt-2 p-2 rounded-lg bg-rose-500/5 border border-rose-500/20 space-y-1">
+                        <span className="text-[10px] font-semibold text-rose-300 uppercase tracking-wider block">
+                          Conflicts with Owner Rules ({health.metrics.workspaceAlignment.conflictsWithOwnerDirectives.length})
+                        </span>
+                        <ul className="text-[11px] text-rose-200/90 list-disc list-inside space-y-0.5">
+                          {health.metrics.workspaceAlignment.conflictsWithOwnerDirectives.map((conflict, idx) => (
+                            <li key={idx}>{conflict}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              )}
+
             {/* Quick Indicators Grid */}
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-ink-800/60 text-center">
-              <div className="rounded-lg bg-ink-900/60 p-2 border border-ink-800/50">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.06] text-center">
+              <div className="rounded-lg bg-[#0c1017] p-2 border border-white/[0.08]">
                 <div className="text-[10px] uppercase font-semibold text-ink-400 mb-0.5">Repetition</div>
                 <div className="text-base font-bold font-mono text-ink-100">{health.metrics.repetitionCount}</div>
               </div>
-              <div className="rounded-lg bg-ink-900/60 p-2 border border-ink-800/50">
+              <div className="rounded-lg bg-[#0c1017] p-2 border border-white/[0.08]">
                 <div className="text-[10px] uppercase font-semibold text-amber-400/90 mb-0.5">Conflicts</div>
                 <div className="text-base font-bold font-mono text-amber-300">{health.metrics.conflictCount}</div>
               </div>
-              <div className="rounded-lg bg-ink-900/60 p-2 border border-ink-800/50">
+              <div className="rounded-lg bg-[#0c1017] p-2 border border-white/[0.08]">
                 <div className="text-[10px] uppercase font-semibold text-rose-400/90 mb-0.5">Unresolved</div>
                 <div className="text-base font-bold font-mono text-rose-300">{health.metrics.unresolvedCount}</div>
               </div>
@@ -259,7 +296,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                       <span className="text-[10px] text-ink-500">Possible conflict</span>
                     </div>
 
-                    <div className="space-y-1.5 rounded-lg bg-ink-950/60 p-2.5 border border-ink-800/60">
+                    <div className="space-y-1.5 rounded-lg bg-[#070a0f] p-2.5 border border-white/[0.06]">
                       <div className="text-[11px] text-ink-300">
                         <strong className="text-ink-400">Earlier: </strong>
                         <span>{c.earlierStatement}</span>
@@ -292,14 +329,14 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                 {health.findings.repeatedTopics.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl border border-ink-800 bg-ink-950/40 p-2.5 space-y-1 text-xs"
+                    className="rounded-xl border border-white/[0.08] bg-[#0c1017] p-2.5 space-y-1 text-xs"
                   >
                     <div className="flex items-center justify-between font-medium text-ink-200">
                       <span className="flex items-center gap-1.5">
-                        <Repeat className="h-3 w-3 text-ink-500" />
+                        <Repeat className="h-3 w-3 text-cyan-400" />
                         {r.topic}
                       </span>
-                      <span className="rounded bg-ink-800 px-1.5 py-0.5 text-[10px] font-mono text-ink-300">
+                      <span className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 text-[10px] font-mono text-cyan-300">
                         {r.count}x discussed
                       </span>
                     </div>
@@ -330,14 +367,14 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                         isResolved
                           ? "border-emerald-950/40 bg-emerald-950/10 opacity-75"
                           : isIgnored
-                          ? "border-ink-800/40 bg-ink-950/20 opacity-50"
+                          ? "border-white/[0.04] bg-white/[0.02] opacity-50"
                           : "border-rose-950/60 bg-rose-950/15"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded bg-ink-800/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-400 uppercase tracking-wider">
+                            <span className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-ink-300 uppercase tracking-wider">
                               {u.category}
                             </span>
                             {isResolved && (
@@ -363,7 +400,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                       </div>
 
                       {/* Action buttons: Resolve, Summarize, Ignore */}
-                      <div className="flex items-center gap-1.5 pt-1 border-t border-ink-800/40">
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-white/[0.04]">
                         {!isResolved ? (
                           <button
                             onClick={() => handleItemAction(u.id, "resolve")}
@@ -424,13 +461,6 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
             )}
         </div>
       )}
-
-      {/* Optimization Modal */}
-      <OptimizationModal
-        open={optimizationModalOpen}
-        onClose={() => setOptimizationModalOpen(false)}
-        summary={health?.optimizationSummary ?? null}
-      />
 
       {/* Item Summary Modal */}
       <ItemSummaryModal

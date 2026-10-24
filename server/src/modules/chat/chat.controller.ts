@@ -55,7 +55,10 @@ export const listChats = asyncHandler(async (req: Request, res: Response) => {
   await assertWorkspaceAccess(workspaceId, req.userId as string);
 
   const filter: Record<string, unknown> = { workspaceId };
-  if (search) filter.title = { $regex: search, $options: "i" };
+  if (search) {
+    const escaped = search.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    filter.title = { $regex: escaped, $options: "i" };
+  }
   if (pinned === "true") filter.isPinned = true;
 
   const workspace = await Workspace.findById(workspaceId);

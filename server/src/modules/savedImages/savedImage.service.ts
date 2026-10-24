@@ -131,7 +131,8 @@ export async function listSavedImages(params: {
   }
 
   if (search && search.trim()) {
-    const searchRegex = new RegExp(search.trim(), "i");
+    const escaped = search.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+    const searchRegex = new RegExp(escaped, "i");
     query.$or = [{ prompt: searchRegex }, { title: searchRegex }];
   }
 
