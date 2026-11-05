@@ -3,13 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
-import { useThemeStore } from "@/store/themeStore";
 import { useUIStore } from "@/store/uiStore";
 import { Avatar } from "@/components/ui/Avatar";
 import { User } from "@/types";
 import {
   User as UserIcon,
-  Palette,
   Bell,
   Bot,
   Shield,
@@ -25,11 +23,10 @@ export function SettingsPage() {
   const queryTab = searchParams.get("tab");
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
-  const { mode: theme, setMode: setTheme } = useThemeStore();
   const addNotification = useUIStore((s) => s.addNotification);
   const queryClient = useQueryClient();
   
-  const [activeTab, setActiveTab] = useState(queryTab || "ai");
+  const [activeTab, setActiveTab] = useState(queryTab && queryTab !== "appearance" ? queryTab : "ai");
   const [name, setName] = useState(user?.name ?? "");
   const [bio, setBio] = useState(user?.bio ?? "");
   const [emailNotifs, setEmailNotifs] = useState(user?.preferences?.notifications?.email ?? true);
@@ -72,7 +69,7 @@ export function SettingsPage() {
   const updatePreferences = useMutation({
     mutationFn: async () => {
       const { data } = await api.patch<{ user: User }>("/api/users/me/preferences", { 
-        theme,
+        theme: user?.preferences?.theme ?? "dark",
         notifications: {
           email: emailNotifs,
           inApp: inAppNotifs,
@@ -97,7 +94,6 @@ export function SettingsPage() {
 
   const tabs = [
     { id: "profile", label: "Profile", icon: UserIcon },
-    { id: "appearance", label: "Appearance", icon: Palette },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "privacy", label: "Privacy & Security", icon: Shield },
     { id: "ai", label: "AI & Models", icon: Bot },
@@ -106,10 +102,10 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="flex flex-1 overflow-hidden bg-[#070a0f]">
+    <div className="flex flex-col md:flex-row flex-1 overflow-hidden bg-[#070a0f]">
       {/* Settings Navigation Sidebar */}
-      <aside className="w-60 shrink-0 border-r border-white/[0.08] bg-[#090d14]/80 p-4 backdrop-blur-xl flex flex-col gap-1">
-        <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-ink-500 px-3">
+      <aside className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#090d14]/80 p-2 sm:p-4 backdrop-blur-xl flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto no-scrollbar">
+        <h2 className="hidden md:block mb-3 text-[11px] font-semibold uppercase tracking-wider text-ink-500 px-3">
           Account & App Settings
         </h2>
         
@@ -119,14 +115,14 @@ export function SettingsPage() {
           return (
             <button
               key={tab.id}
-              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-all ${
+              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-all text-left whitespace-nowrap shrink-0 outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                 isActive
                   ? "bg-purple-950/40 text-white border border-purple-500/80 shadow-[0_0_15px_rgba(168,85,247,0.3)] font-semibold"
                   : "text-ink-400 hover:bg-white/[0.04] hover:text-ink-200 border border-transparent"
               }`}
               onClick={() => setActiveTab(tab.id)}
             >
-              <Icon className={`h-4 w-4 ${isActive ? "text-purple-400" : "text-ink-400"}`} />
+              <Icon className={`h-4 w-4 shrink-0 transition-colors ${isActive ? "text-purple-400" : "text-ink-400"}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -134,8 +130,8 @@ export function SettingsPage() {
       </aside>
 
       {/* Main Settings Panel */}
-      <div className="flex-1 overflow-y-auto p-8">
-        <div className="max-w-2xl">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-8">
+        <div key={activeTab} className="max-w-2xl animate-fade-in">
           {activeTab === "profile" && (
             <div className="space-y-6">
               <div>
@@ -215,65 +211,6 @@ export function SettingsPage() {
                       {updateProfile.isPending ? "Saving..." : "Save Changes"}
                     </button>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "appearance" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-xl font-bold text-white tracking-tight mb-1">Appearance</h1>
-                <p className="text-xs text-ink-400">Customize the look and feel of Nexus CollabAI.</p>
-              </div>
-
-              <div className="panel p-5 border border-white/[0.08] bg-[#0c1017]/90 shadow-xl">
-                <h3 className="text-sm font-semibold text-white mb-4">Theme</h3>
-                <div className="grid grid-cols-3 gap-4">
-                  <button 
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all ${
-                      theme === 'dark'
-                        ? 'border-cyan-400 bg-cyan-950/40 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.25)]'
-                        : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] text-ink-300'
-                    }`}
-                    onClick={() => setTheme('dark')}
-                  >
-                    <div className="w-full h-20 rounded-md bg-[#080b11] border border-white/[0.08] flex flex-col gap-2 p-2">
-                      <div className="h-3 w-1/3 bg-white/10 rounded-sm" />
-                      <div className="h-full w-full bg-white/[0.04] rounded-sm" />
-                    </div>
-                    <span className="text-xs font-medium">Dark</span>
-                  </button>
-                  
-                  <button 
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all ${
-                      theme === 'light'
-                        ? 'border-cyan-400 bg-cyan-950/40 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.25)]'
-                        : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] text-ink-300'
-                    }`}
-                    onClick={() => setTheme('light')}
-                  >
-                    <div className="w-full h-20 rounded-md bg-gray-100 border border-gray-200 flex flex-col gap-2 p-2">
-                      <div className="h-3 w-1/3 bg-gray-300 rounded-sm" />
-                      <div className="h-full w-full bg-white rounded-sm" />
-                    </div>
-                    <span className="text-xs font-medium">Light</span>
-                  </button>
-                  
-                  <button 
-                    className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all ${
-                      theme === 'system'
-                        ? 'border-cyan-400 bg-cyan-950/40 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.25)]'
-                        : 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] text-ink-300'
-                    }`}
-                    onClick={() => setTheme('system')}
-                  >
-                    <div className="w-full h-20 rounded-md bg-gradient-to-r from-[#080b11] to-gray-200 border border-white/[0.08] flex flex-col gap-2 p-2">
-                      <div className="h-3 w-1/3 bg-indigo-500/30 rounded-sm" />
-                      <div className="h-full w-full bg-indigo-500/10 rounded-sm" />
-                    </div>
-                    <span className="text-xs font-medium">System</span>
-                  </button>
                 </div>
               </div>
             </div>

@@ -28,6 +28,7 @@ import { Modal } from "@/components/ui/Modal";
 import { downloadImage } from "@/utils/downloadImage";
 import { api } from "@/services/api";
 import { SavedImage } from "@/types";
+import { getFileCategory } from "@/components/chat/FileAttachmentCard";
 
 function timeAgo(iso: string) {
   try {
@@ -187,7 +188,7 @@ export function LibraryPage() {
 
         {/* Toast Alert */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-[#0c1017] border border-cyan-500/40 px-4 py-2.5 text-xs text-cyan-200 shadow-xl backdrop-blur-md animate-fade-in flex items-center gap-2">
+          <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-[#0c1017] border border-cyan-500/40 px-4 py-2.5 text-xs text-cyan-200 shadow-xl backdrop-blur-md animate-slide-up flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
             <span>{toastMessage}</span>
           </div>
@@ -257,11 +258,12 @@ export function LibraryPage() {
 
         {/* TAB 1: GENERATED IMAGES (PRIMARY MVP FEATURE) */}
         {activeTab === "saved-images" && (
-          <div className="mt-6">
+          <div className="mt-6 animate-fade-in">
             {isSavedLoading ? (
-              <div className="mt-16 flex flex-col items-center justify-center gap-3">
-                <Spinner />
-                <p className="text-xs text-ink-500">Loading saved images...</p>
+              <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="aspect-square rounded-xl skeleton-shimmer" />
+                ))}
               </div>
             ) : savedImages.length === 0 ? (
               <div className="mt-10 rounded-2xl border border-dashed border-white/[0.12] p-12 text-center bg-[#0c1017]/40">
@@ -389,10 +391,12 @@ export function LibraryPage() {
 
         {/* TAB 2: CHAT ATTACHMENTS (EXISTING FEATURE PRESERVED) */}
         {activeTab === "attachments" && (
-          <div className="mt-6">
+          <div className="mt-6 animate-fade-in">
             {isAttachmentsLoading ? (
-              <div className="mt-16 flex justify-center">
-                <Spinner />
+              <div className="mt-8 flex flex-col gap-2">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-16 rounded-xl skeleton-shimmer" />
+                ))}
               </div>
             ) : (!attachmentFiles || attachmentFiles.length === 0) ? (
               <div className="mt-8">
@@ -404,29 +408,42 @@ export function LibraryPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {attachmentFiles.map((f) => (
-                  <Link
-                    key={`${f.messageId}-${f.attachment.publicId}`}
-                    to={`/workspace/${workspaceId}/chat/${f.chatId}`}
-                    className="panel flex items-center gap-4 p-3 transition hover:border-signal/50"
-                  >
-                    <img
-                      src={f.attachment.url}
-                      alt=""
-                      className="h-14 w-14 shrink-0 rounded-lg object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink-100">
-                        {f.attachment.publicId.split("/").pop()}
-                      </p>
-                      <p className="truncate text-xs text-ink-500">from "{f.chatTitle}"</p>
-                    </div>
-                    <div className="shrink-0 text-right text-xs text-ink-500">
-                      <p>{formatSize(f.attachment.size)}</p>
-                      <p>{timeAgo(f.createdAt)}</p>
-                    </div>
-                  </Link>
-                ))}
+                {attachmentFiles.map((f) => {
+                  const isImg = f.attachment.mimeType?.startsWith("image/");
+                  const cat = getFileCategory(f.attachment.name, f.attachment.mimeType);
+                  const Icon = cat.icon;
+                  const displayName = f.attachment.name || f.attachment.publicId?.split("/").pop() || "Attachment";
+
+                  return (
+                    <Link
+                      key={`${f.messageId}-${f.attachment.publicId || f.attachment.url}`}
+                      to={`/workspace/${workspaceId}/chat/${f.chatId}`}
+                      className="panel flex items-center gap-4 p-3 transition hover:border-signal/50"
+                    >
+                      {isImg ? (
+                        <img
+                          src={f.attachment.url}
+                          alt={displayName}
+                          className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${cat.bgClass} ${cat.borderClass} ${cat.colorClass} border`}>
+                          <Icon className="h-6 w-6" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink-100">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-xs text-ink-500">from "{f.chatTitle}"</p>
+                      </div>
+                      <div className="shrink-0 text-right text-xs text-ink-500">
+                        <p>{formatSize(f.attachment.size)}</p>
+                        <p>{timeAgo(f.createdAt)}</p>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>

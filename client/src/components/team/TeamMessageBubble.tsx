@@ -6,6 +6,7 @@ import { TeamMessage, TeamMessageSender } from "@/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { useAuthStore } from "@/store/authStore";
 import { ChatImageAttachment } from "@/components/image/ChatImageAttachment";
+import { FileAttachmentCard } from "../chat/FileAttachmentCard";
 
 function formatMessageTime(dateString: string) {
   try {
@@ -138,18 +139,29 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
               : "panel text-ink-100 rounded-tl-sm border-white/[0.08] bg-[#0c1017]/90"
           }`}
         >
-          {/* Image Attachments */}
+          {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {message.attachments.map((a) => (
-                <ChatImageAttachment
-                  key={a.publicId}
-                  url={a.url}
-                  size={a.size}
-                  workspaceId={message.workspaceId}
-                  prompt={message.content.slice(0, 80)}
-                />
-              ))}
+            <div className="mb-3 flex flex-wrap gap-2.5">
+              {message.attachments.map((a, idx) => {
+                const isImg = a.mimeType?.startsWith("image/");
+                if (isImg) {
+                  return (
+                    <ChatImageAttachment
+                      key={a.publicId || idx}
+                      url={a.url}
+                      size={a.size}
+                      workspaceId={message.workspaceId}
+                      prompt={a.name || message.content.slice(0, 80)}
+                    />
+                  );
+                }
+                return (
+                  <FileAttachmentCard
+                    key={a.publicId || idx}
+                    attachment={a}
+                  />
+                );
+              })}
             </div>
           )}
 

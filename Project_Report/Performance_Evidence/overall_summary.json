@@ -1,0 +1,70 @@
+{
+  "benchmarkSuite": "Nexus CollabAI Chapter 5 Performance Verification",
+  "timestamp": "2026-11-01T20:06:28.497Z",
+  "totalDurationSeconds": 152,
+  "summaryOfFindings": {
+    "aiProviders": {
+      "evaluatedModels": [
+        "openai/gpt-oss-20b",
+        "llama-3.1-8b-instant",
+        "gemini-3.6-flash"
+      ],
+      "overallStatus": "Empirically Verified"
+    },
+    "documentThroughput": {
+      "testedFormats": [
+        "PDF",
+        "DOCX",
+        "XLSX",
+        "TXT_LIMIT"
+      ],
+      "guardrailCeilingEnforced": true,
+      "overallStatus": "Empirically Verified"
+    },
+    "conversationBranching": {
+      "testedDepths": [
+        {
+          "nodes": 1,
+          "depth": 1
+        },
+        {
+          "nodes": 5,
+          "depth": 2
+        },
+        {
+          "nodes": 25,
+          "depth": 5
+        },
+        {
+          "nodes": 50,
+          "depth": 8
+        },
+        {
+          "nodes": 100,
+          "depth": 12
+        }
+      ],
+      "algorithmicComplexity": "O(N)",
+      "overallStatus": "Empirically Verified"
+    },
+    "promptEnhancement": {
+      "corpusSize": 8,
+      "meanExpansionRatio": 40.86,
+      "medianExpansionRatio": 42.73,
+      "stdDev": 11.36,
+      "overallStatus": "Empirically Verified"
+    },
+    "webSocketConcurrency": {
+      "evaluatedClientTiers": [
+        2,
+        5,
+        10,
+        25,
+        50
+      ],
+      "packetDeliverySuccessRate": "100%",
+      "roomIsolationVerified": true,
+      "overallStatus": "Empirically Verified"
+    }
+  }
+}

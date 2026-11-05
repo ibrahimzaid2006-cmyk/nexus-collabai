@@ -25,11 +25,16 @@ function Toast({ toast, onClose }: { toast: any; onClose: () => void }) {
     toast.type === "success" ? "text-branch" : toast.type === "error" ? "text-red-400" : "text-signal";
 
   return (
-    <div className="toast">
-      <Icon className={`h-5 w-5 ${colorClass}`} />
-      <span className="flex-1">{toast.message}</span>
-      <button onClick={onClose} className="text-ink-400 hover:text-ink-100">
-        <X className="h-4 w-4" />
+    <div className="toast animate-slide-up" role="status" aria-live="polite">
+      <Icon className={`h-4 w-4 shrink-0 ${colorClass}`} />
+      <span className="flex-1 text-xs text-ink-100 font-medium leading-relaxed">{toast.message}</span>
+      <button
+        onClick={onClose}
+        className="p-1 rounded-md text-ink-400 hover:text-white hover:bg-white/[0.08] transition-colors focus-visible:ring-1 focus-visible:ring-cyan-400"
+        title="Dismiss notification"
+        aria-label="Dismiss notification"
+      >
+        <X className="h-3.5 w-3.5" />
       </button>
     </div>
   );

@@ -69,7 +69,14 @@ export function Sidebar() {
       ? (currentWorkspaceChats || [])
       : (personalChats || currentWorkspaceChats || []);
 
-  const { sidebarOpen, selectedModel, setSelectedModel } = useUIStore();
+  const { sidebarOpen, toggleSidebar, selectedModel, setSelectedModel } = useUIStore();
+
+  const handleNav = (path: string) => {
+    navigate(path);
+    if (typeof window !== "undefined" && window.innerWidth < 1024 && sidebarOpen) {
+      toggleSidebar();
+    }
+  };
 
   const handleCreateWorkspace = async () => {
     if (!newWsName.trim()) return;
@@ -77,7 +84,7 @@ export function Sidebar() {
       const ws = await createWorkspace.mutateAsync(newWsName.trim());
       setShowCreateModal(false);
       setNewWsName("");
-      navigate(`/workspace/${ws._id}`);
+      handleNav(`/workspace/${ws._id}`);
     } catch (err) {
       console.error("Failed to create workspace", err);
     }
@@ -91,18 +98,31 @@ export function Sidebar() {
 
   return (
     <>
+      {/* Mobile Backdrop Overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 lg:hidden animate-fade-in"
+          onClick={() => toggleSidebar()}
+          aria-hidden="true"
+        />
+      )}
+
       <div
-        className={`flex h-full shrink-0 select-none z-30 transition-all duration-300 ease-in-out overflow-hidden ${
-          sidebarOpen ? "w-60 opacity-100" : "w-0 opacity-0 pointer-events-none"
+        className={`fixed inset-y-0 left-0 z-40 lg:static lg:z-30 flex h-full shrink-0 select-none transition-all duration-300 ease-in-out overflow-hidden shadow-2xl lg:shadow-none ${
+          sidebarOpen
+            ? isChatRoute
+              ? "w-[calc(100vw-3rem)] max-w-[31rem] lg:w-[31rem] opacity-100"
+              : "w-60 opacity-100"
+            : "w-0 opacity-0 pointer-events-none"
         }`}
       >
-        {/* Tier 1: Primary Sidebar matching Reference Screenshots 1, 3, 5 */}
+        {/* Tier 1: Primary Sidebar */}
         <aside className="w-60 min-w-[15rem] flex flex-col justify-between bg-[#080b11] border-r border-white/[0.06] shrink-0 h-full overflow-hidden">
-          {/* User Profile Card - Top of Sidebar matching Reference 1, 3, 5 */}
+          {/* User Profile Card */}
           <div className="p-3 border-b border-white/[0.06] flex items-center justify-between group">
-            <Link
-              to="/settings"
-              className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity"
+            <button
+              onClick={() => handleNav("/settings")}
+              className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity text-left outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded-lg p-0.5"
             >
               <Avatar
                 name={user?.name ?? "Mohammed Ibrahim"}
@@ -118,10 +138,10 @@ export function Sidebar() {
                   {user?.email || "ibrahim@example.com"}
                 </div>
               </div>
-            </Link>
+            </button>
             <button
-              onClick={() => navigate("/settings")}
-              className="p-1 rounded text-ink-500 hover:text-ink-200 hover:bg-white/[0.05] transition-colors"
+              onClick={() => handleNav("/settings")}
+              className="p-1.5 rounded-lg text-ink-500 hover:text-ink-200 hover:bg-white/[0.05] transition-colors focus-visible:ring-1 focus-visible:ring-cyan-400"
               title="Settings"
             >
               <ChevronDown className="h-3.5 w-3.5" />
@@ -130,7 +150,7 @@ export function Sidebar() {
 
           {/* Middle Nav Sections: Personal, Collab Workspace, Recent */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 py-2">
-            {/* Section: Personal matching Reference 1, 2, 5 */}
+            {/* Section: Personal */}
             <div className="px-2 pt-1 pb-1">
               <span className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 block">
                 Personal
@@ -138,15 +158,15 @@ export function Sidebar() {
 
               <div className="mt-1 space-y-1">
                 <button
-                  onClick={() => navigate("/dashboard")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                  onClick={() => handleNav("/dashboard")}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                     isDashboardRoute
                       ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]"
                       : "text-ink-300 hover:text-white hover:bg-white/[0.04] font-medium border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <LayoutDashboard className={`h-4 w-4 shrink-0 ${isDashboardRoute ? "text-cyan-400" : "text-ink-400"}`} />
+                    <LayoutDashboard className={`h-4 w-4 shrink-0 transition-colors ${isDashboardRoute ? "text-cyan-400" : "text-ink-400"}`} />
                     <span className="truncate">Dashboard</span>
                   </div>
                 </button>
@@ -155,24 +175,24 @@ export function Sidebar() {
                   onClick={() => {
                     if (personalWorkspace) {
                       if (personalChats && personalChats.length > 0) {
-                        navigate(`/workspace/${personalWorkspace._id}/chat/${personalChats[0]._id}`);
+                        handleNav(`/workspace/${personalWorkspace._id}/chat/${personalChats[0]._id}`);
                       } else {
-                        navigate(`/workspace/${personalWorkspace._id}`);
+                        handleNav(`/workspace/${personalWorkspace._id}`);
                       }
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                     activeWorkspaceId === personalWorkspace?._id && !isSettingsRoute && !isDashboardRoute && !isToolsRoute && !isLibraryRoute
                       ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]"
                       : "text-ink-300 hover:text-white hover:bg-white/[0.04] font-medium border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <MessageSquare className={`h-4 w-4 shrink-0 ${activeWorkspaceId === personalWorkspace?._id && !isSettingsRoute && !isDashboardRoute && !isToolsRoute && !isLibraryRoute ? "text-cyan-400" : "text-ink-400"}`} />
+                    <MessageSquare className={`h-4 w-4 shrink-0 transition-colors ${activeWorkspaceId === personalWorkspace?._id && !isSettingsRoute && !isDashboardRoute && !isToolsRoute && !isLibraryRoute ? "text-cyan-400" : "text-ink-400"}`} />
                     <span className="truncate">Personal Chat</span>
                   </div>
                   <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full transition-colors ${
                       activeWorkspaceId === personalWorkspace?._id && !isSettingsRoute && !isDashboardRoute && !isToolsRoute && !isLibraryRoute
                         ? "bg-purple-600 text-white font-bold shadow-sm"
                         : "text-cyan-300 bg-cyan-950/50 border border-cyan-500/30"
@@ -183,19 +203,19 @@ export function Sidebar() {
                 </button>
 
                 <button
-                  onClick={() => navigate("/tools")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                  onClick={() => handleNav("/tools")}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                     isToolsRoute
                       ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]"
                       : "text-ink-300 hover:text-white hover:bg-white/[0.04] font-medium border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <Sparkles className={`h-4 w-4 shrink-0 ${isToolsRoute ? "text-cyan-400" : "text-ink-400"}`} />
+                    <Sparkles className={`h-4 w-4 shrink-0 transition-colors ${isToolsRoute ? "text-cyan-400" : "text-ink-400"}`} />
                     <span className="truncate">AI Tools Studio</span>
                   </div>
                   <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full transition-colors ${
                       isToolsRoute
                         ? "bg-purple-600 text-white font-bold shadow-sm"
                         : "text-indigo-300 bg-indigo-950/50 border border-indigo-500/30"
@@ -209,23 +229,23 @@ export function Sidebar() {
                   onClick={() => {
                     const targetId = personalWorkspace?._id || workspaces?.[0]?._id;
                     if (targetId) {
-                      navigate(`/workspace/${targetId}/library`);
+                      handleNav(`/workspace/${targetId}/library`);
                     } else {
-                      navigate("/library");
+                      handleNav("/library");
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                     isLibraryRoute
                       ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]"
                       : "text-ink-300 hover:text-white hover:bg-white/[0.04] font-medium border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
-                    <BookOpen className={`h-4 w-4 shrink-0 ${isLibraryRoute ? "text-cyan-400" : "text-ink-400"}`} />
+                    <BookOpen className={`h-4 w-4 shrink-0 transition-colors ${isLibraryRoute ? "text-cyan-400" : "text-ink-400"}`} />
                     <span className="truncate">Asset Library</span>
                   </div>
                   <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full transition-colors ${
                       isLibraryRoute
                         ? "bg-purple-600 text-white font-bold shadow-sm"
                         : "text-cyan-300 bg-cyan-950/50 border border-cyan-500/30"
@@ -236,20 +256,20 @@ export function Sidebar() {
                 </button>
 
                 <button
-                  onClick={() => navigate("/settings")}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all ${
+                  onClick={() => handleNav("/settings")}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                     isSettingsRoute
                       ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]"
                       : "text-ink-300 hover:text-white hover:bg-white/[0.04] font-medium border border-transparent"
                   }`}
                 >
-                  <Settings className={`h-4 w-4 shrink-0 ${isSettingsRoute ? "text-cyan-400" : "text-ink-400"}`} />
+                  <Settings className={`h-4 w-4 shrink-0 transition-colors ${isSettingsRoute ? "text-cyan-400" : "text-ink-400"}`} />
                   <span>Settings</span>
                 </button>
               </div>
             </div>
 
-            {/* Section: Collab Workspace matching Reference 1, 2, 5 */}
+            {/* Section: Collab Workspace */}
             <div className="px-2 pt-1 pb-1">
               <span className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 block">
                 Collab Workspace
@@ -262,15 +282,18 @@ export function Sidebar() {
                   return (
                     <div
                       key={ws._id}
-                      onClick={() => navigate(`/workspace/${ws._id}`)}
-                      className={`group relative flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-xs transition-all ${
+                      onClick={() => handleNav(`/workspace/${ws._id}`)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && handleNav(`/workspace/${ws._id}`)}
+                      className={`group relative flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-xs transition-all duration-150 active:scale-[0.98] outline-none focus-visible:ring-1 focus-visible:ring-purple-400 ${
                         isActive
                           ? "bg-purple-950/40 text-purple-200 border border-purple-500/80 shadow-[0_0_15px_rgba(168,85,247,0.3)] font-semibold"
                           : "text-ink-300 hover:text-white hover:bg-white/[0.04] border border-transparent font-medium"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Users className={`h-4 w-4 shrink-0 ${isActive ? "text-purple-400" : "text-ink-400"}`} />
+                        <Users className={`h-4 w-4 shrink-0 transition-colors ${isActive ? "text-purple-400" : "text-ink-400"}`} />
                         <span className="truncate">{ws.name}</span>
                       </div>
 
@@ -297,7 +320,7 @@ export function Sidebar() {
 
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="w-full flex items-center gap-2 px-3 py-2 mt-1 text-xs text-ink-400 hover:text-cyan-300 hover:bg-white/[0.03] rounded-xl transition-colors"
+                  className="w-full flex items-center gap-2 px-3 py-2 mt-1 text-xs text-ink-400 hover:text-cyan-300 hover:bg-white/[0.03] rounded-xl transition-colors outline-none focus-visible:ring-1 focus-visible:ring-cyan-400"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create Workspace</span>
@@ -325,23 +348,23 @@ export function Sidebar() {
                     <button
                       key={chat._id}
                       onClick={() =>
-                        navigate(
+                        handleNav(
                           `/workspace/${chat.workspaceId || effectiveWorkspaceId}/chat/${chat._id}`
                         )
                       }
-                      className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors text-left ${
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all duration-150 text-left outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                         isSelected
                           ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-400/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]"
                           : "text-ink-400 hover:text-ink-100 hover:bg-white/[0.04] border border-transparent"
                       }`}
                     >
-                      <Clock className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-cyan-400" : "text-ink-500"}`} />
+                      <Clock className={`h-3.5 w-3.5 shrink-0 transition-colors ${isSelected ? "text-cyan-400" : "text-ink-500"}`} />
                       <span className="truncate flex-1">{chat.title}</span>
                     </button>
                   );
                 })}
                 {displayedChats.length === 0 && (
-                  <div className="px-3 py-1.5 text-[11px] text-ink-500 italic">
+                  <div className="px-3 py-2 text-[11px] text-ink-500 italic">
                     No recent chats
                   </div>
                 )}

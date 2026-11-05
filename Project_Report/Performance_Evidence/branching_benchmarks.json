@@ -1,0 +1,378 @@
+{
+  "benchmark": "Conversation Branching Algorithmic Traversal & Database Latency",
+  "timestamp": "2026-11-01T20:05:01.888Z",
+  "algorithmicComplexity": {
+    "dbQuery": "O(N) with index on { chatId: 1, createdAt: 1 }",
+    "inMemoryAssembly": "O(N) via Map grouping and single-pass recursive build",
+    "overallComplexity": "O(N)"
+  },
+  "tierSummaries": [
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "dbQueryLatencyStats": {
+        "count": 5,
+        "mean": 106.48,
+        "median": 91.64,
+        "min": 70.56,
+        "max": 172.59,
+        "stdDev": 40.93
+      },
+      "inMemoryAssemblyStats": {
+        "count": 5,
+        "mean": 0.08,
+        "median": 0.06,
+        "min": 0.04,
+        "max": 0.18,
+        "stdDev": 0.06
+      },
+      "totalRoundTripStats": {
+        "count": 5,
+        "mean": 106.57,
+        "median": 91.69,
+        "min": 70.62,
+        "max": 172.77,
+        "stdDev": 40.98
+      }
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "dbQueryLatencyStats": {
+        "count": 5,
+        "mean": 100.6,
+        "median": 75.8,
+        "min": 51.7,
+        "max": 219.09,
+        "stdDev": 67.21
+      },
+      "inMemoryAssemblyStats": {
+        "count": 5,
+        "mean": 0.15,
+        "median": 0.15,
+        "min": 0.09,
+        "max": 0.25,
+        "stdDev": 0.06
+      },
+      "totalRoundTripStats": {
+        "count": 5,
+        "mean": 100.76,
+        "median": 75.95,
+        "min": 51.85,
+        "max": 219.19,
+        "stdDev": 67.18
+      }
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "dbQueryLatencyStats": {
+        "count": 5,
+        "mean": 87.49,
+        "median": 91.66,
+        "min": 65.09,
+        "max": 115.91,
+        "stdDev": 20.1
+      },
+      "inMemoryAssemblyStats": {
+        "count": 5,
+        "mean": 0.23,
+        "median": 0.21,
+        "min": 0.15,
+        "max": 0.4,
+        "stdDev": 0.1
+      },
+      "totalRoundTripStats": {
+        "count": 5,
+        "mean": 87.72,
+        "median": 92.06,
+        "min": 65.24,
+        "max": 116.15,
+        "stdDev": 20.14
+      }
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "dbQueryLatencyStats": {
+        "count": 5,
+        "mean": 93.8,
+        "median": 93.8,
+        "min": 74.15,
+        "max": 117.82,
+        "stdDev": 18.55
+      },
+      "inMemoryAssemblyStats": {
+        "count": 5,
+        "mean": 0.46,
+        "median": 0.43,
+        "min": 0.35,
+        "max": 0.56,
+        "stdDev": 0.09
+      },
+      "totalRoundTripStats": {
+        "count": 5,
+        "mean": 94.26,
+        "median": 94.36,
+        "min": 74.58,
+        "max": 118.38,
+        "stdDev": 18.58
+      }
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "dbQueryLatencyStats": {
+        "count": 5,
+        "mean": 96.25,
+        "median": 91.63,
+        "min": 62.98,
+        "max": 160.87,
+        "stdDev": 38.17
+      },
+      "inMemoryAssemblyStats": {
+        "count": 5,
+        "mean": 0.79,
+        "median": 0.75,
+        "min": 0.4,
+        "max": 1.2,
+        "stdDev": 0.29
+      },
+      "totalRoundTripStats": {
+        "count": 5,
+        "mean": 97.04,
+        "median": 92.83,
+        "min": 63.72,
+        "max": 161.62,
+        "stdDev": 38.21
+      }
+    }
+  ],
+  "rawTrials": [
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "iteration": 1,
+      "dbQueryMs": 172.585,
+      "inMemoryAssemblyMs": 0.185,
+      "totalRoundTripMs": 172.77,
+      "resolvedNodesCount": 1
+    },
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "iteration": 2,
+      "dbQueryMs": 117.548,
+      "inMemoryAssemblyMs": 0.059,
+      "totalRoundTripMs": 117.607,
+      "resolvedNodesCount": 1
+    },
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "iteration": 3,
+      "dbQueryMs": 70.565,
+      "inMemoryAssemblyMs": 0.059,
+      "totalRoundTripMs": 70.623,
+      "resolvedNodesCount": 1
+    },
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "iteration": 4,
+      "dbQueryMs": 91.644,
+      "inMemoryAssemblyMs": 0.045,
+      "totalRoundTripMs": 91.69,
+      "resolvedNodesCount": 1
+    },
+    {
+      "nodeCount": 1,
+      "depth": 1,
+      "iteration": 5,
+      "dbQueryMs": 80.078,
+      "inMemoryAssemblyMs": 0.061,
+      "totalRoundTripMs": 80.139,
+      "resolvedNodesCount": 1
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "iteration": 1,
+      "dbQueryMs": 51.704,
+      "inMemoryAssemblyMs": 0.15,
+      "totalRoundTripMs": 51.854,
+      "resolvedNodesCount": 5
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "iteration": 2,
+      "dbQueryMs": 75.796,
+      "inMemoryAssemblyMs": 0.154,
+      "totalRoundTripMs": 75.95,
+      "resolvedNodesCount": 5
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "iteration": 3,
+      "dbQueryMs": 75.136,
+      "inMemoryAssemblyMs": 0.127,
+      "totalRoundTripMs": 75.263,
+      "resolvedNodesCount": 5
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "iteration": 4,
+      "dbQueryMs": 219.094,
+      "inMemoryAssemblyMs": 0.093,
+      "totalRoundTripMs": 219.188,
+      "resolvedNodesCount": 5
+    },
+    {
+      "nodeCount": 5,
+      "depth": 2,
+      "iteration": 5,
+      "dbQueryMs": 81.29,
+      "inMemoryAssemblyMs": 0.247,
+      "totalRoundTripMs": 81.536,
+      "resolvedNodesCount": 5
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "iteration": 1,
+      "dbQueryMs": 91.664,
+      "inMemoryAssemblyMs": 0.399,
+      "totalRoundTripMs": 92.062,
+      "resolvedNodesCount": 25
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "iteration": 2,
+      "dbQueryMs": 71.512,
+      "inMemoryAssemblyMs": 0.165,
+      "totalRoundTripMs": 71.676,
+      "resolvedNodesCount": 25
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "iteration": 3,
+      "dbQueryMs": 65.089,
+      "inMemoryAssemblyMs": 0.15,
+      "totalRoundTripMs": 65.239,
+      "resolvedNodesCount": 25
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "iteration": 4,
+      "dbQueryMs": 115.907,
+      "inMemoryAssemblyMs": 0.239,
+      "totalRoundTripMs": 116.146,
+      "resolvedNodesCount": 25
+    },
+    {
+      "nodeCount": 25,
+      "depth": 5,
+      "iteration": 5,
+      "dbQueryMs": 93.266,
+      "inMemoryAssemblyMs": 0.206,
+      "totalRoundTripMs": 93.472,
+      "resolvedNodesCount": 25
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "iteration": 1,
+      "dbQueryMs": 74.15,
+      "inMemoryAssemblyMs": 0.428,
+      "totalRoundTripMs": 74.578,
+      "resolvedNodesCount": 50
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "iteration": 2,
+      "dbQueryMs": 77.405,
+      "inMemoryAssemblyMs": 0.433,
+      "totalRoundTripMs": 77.838,
+      "resolvedNodesCount": 50
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "iteration": 3,
+      "dbQueryMs": 105.804,
+      "inMemoryAssemblyMs": 0.347,
+      "totalRoundTripMs": 106.151,
+      "resolvedNodesCount": 50
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "iteration": 4,
+      "dbQueryMs": 93.796,
+      "inMemoryAssemblyMs": 0.559,
+      "totalRoundTripMs": 94.355,
+      "resolvedNodesCount": 50
+    },
+    {
+      "nodeCount": 50,
+      "depth": 8,
+      "iteration": 5,
+      "dbQueryMs": 117.824,
+      "inMemoryAssemblyMs": 0.555,
+      "totalRoundTripMs": 118.379,
+      "resolvedNodesCount": 50
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "iteration": 1,
+      "dbQueryMs": 91.629,
+      "inMemoryAssemblyMs": 1.2,
+      "totalRoundTripMs": 92.829,
+      "resolvedNodesCount": 100
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "iteration": 2,
+      "dbQueryMs": 92.037,
+      "inMemoryAssemblyMs": 0.881,
+      "totalRoundTripMs": 92.918,
+      "resolvedNodesCount": 100
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "iteration": 3,
+      "dbQueryMs": 62.978,
+      "inMemoryAssemblyMs": 0.746,
+      "totalRoundTripMs": 63.724,
+      "resolvedNodesCount": 100
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "iteration": 4,
+      "dbQueryMs": 160.871,
+      "inMemoryAssemblyMs": 0.745,
+      "totalRoundTripMs": 161.615,
+      "resolvedNodesCount": 100
+    },
+    {
+      "nodeCount": 100,
+      "depth": 12,
+      "iteration": 5,
+      "dbQueryMs": 73.728,
+      "inMemoryAssemblyMs": 0.402,
+      "totalRoundTripMs": 74.129,
+      "resolvedNodesCount": 100
+    }
+  ]
+}

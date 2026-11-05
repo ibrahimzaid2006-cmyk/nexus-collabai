@@ -19,6 +19,8 @@ export interface AIResponse {
   outputTokens?: number;
   latencyMs: number;
   finishReason?: string;
+  fallbackFrom?: string;
+  isFallback?: boolean;
 }
 
 /**

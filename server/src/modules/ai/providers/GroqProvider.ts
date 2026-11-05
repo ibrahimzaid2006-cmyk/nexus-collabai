@@ -2,6 +2,7 @@ import Groq from "groq-sdk";
 import { env } from "../../../config/env";
 import { ApiError } from "../../../utils/ApiError";
 import { AIOptions, AIProvider, AIResponse, ChatMessage } from "./AIProvider";
+import { withRetry } from "../utils/retry";
 
 export class GroqProvider implements AIProvider {
   public readonly name = "groq";
@@ -27,12 +28,16 @@ export class GroqProvider implements AIProvider {
     const started = Date.now();
 
     try {
-      const completion = await groq.chat.completions.create({
-        model,
-        messages: groqMessages,
-        temperature: options?.temperature ?? 0.7,
-        max_tokens: options?.maxOutputTokens ?? 2048,
-      });
+      const completion = await withRetry(
+        () =>
+          groq.chat.completions.create({
+            model,
+            messages: groqMessages,
+            temperature: options?.temperature ?? 0.7,
+            max_tokens: options?.maxOutputTokens ?? 2048,
+          }),
+        { operationName: `Groq (${model})` }
+      );
 
       const latencyMs = Date.now() - started;
       const choice = completion.choices?.[0];
@@ -49,7 +54,8 @@ export class GroqProvider implements AIProvider {
         finishReason,
       };
     } catch (err: any) {
-      throw new ApiError(502, `Groq request failed: ${err?.message || "Unknown error"}`);
+      const statusCode = err?.status || err?.statusCode || 502;
+      throw new ApiError(statusCode, `Groq request failed: ${err?.message || "Unknown error"}`, err?.error || err);
     }
   }
 }

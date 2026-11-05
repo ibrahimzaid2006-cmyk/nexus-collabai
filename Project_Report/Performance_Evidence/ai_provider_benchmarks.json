@@ -1,0 +1,204 @@
+{
+  "benchmark": "AI Provider Performance & Latency",
+  "timestamp": "2026-11-01T20:04:35.040Z",
+  "streamingNote": "In current MVP architecture, AI responses are generated in non-streaming mode at the provider level and dispatched upon completion. Consequently, application-boundary Time to First Token (TTFT) corresponds directly to total response generation latency.",
+  "modelSummaries": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "sampleSize": 3,
+      "latencyStats": {
+        "count": 3,
+        "mean": 1793.33,
+        "median": 1572,
+        "min": 1039,
+        "max": 2769,
+        "stdDev": 885.98
+      },
+      "throughputStats": {
+        "count": 3,
+        "mean": 490.53,
+        "median": 571.25,
+        "min": 160.73,
+        "max": 739.62,
+        "stdDev": 297.77
+      },
+      "outputTokensStats": {
+        "count": 3,
+        "mean": 1037.67,
+        "median": 898,
+        "min": 167,
+        "max": 2048,
+        "stdDev": 948.25
+      }
+    },
+    {
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "sampleSize": 0,
+      "latencyStats": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "stdDev": 0
+      },
+      "throughputStats": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "stdDev": 0
+      },
+      "outputTokensStats": {
+        "count": 0,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "stdDev": 0
+      }
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "sampleSize": 3,
+      "latencyStats": {
+        "count": 3,
+        "mean": 7369,
+        "median": 8445,
+        "min": 2891,
+        "max": 10771,
+        "stdDev": 4048.7
+      },
+      "throughputStats": {
+        "count": 3,
+        "mean": 46.26,
+        "median": 38.53,
+        "min": 15.57,
+        "max": 84.67,
+        "stdDev": 35.19
+      },
+      "outputTokensStats": {
+        "count": 3,
+        "mean": 391.67,
+        "median": 415,
+        "min": 45,
+        "max": 715,
+        "stdDev": 335.61
+      }
+    }
+  ],
+  "rawExecutions": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "promptCategory": "Focused Definition",
+      "promptText": "What are the primary responsibilities of a database index in relational database management systems? Answer in 2 concise sentences.",
+      "inputTokens": 93,
+      "outputTokens": 167,
+      "latencyMs": 1039,
+      "tokensPerSec": 160.73,
+      "finishReason": "stop",
+      "status": "success"
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "promptCategory": "Architectural Comparison",
+      "promptText": "Compare REST APIs and WebSockets for real-time collaborative applications. Detail latency, connection overhead, and bidirectional state synchronization in 3 bullet points each.",
+      "inputTokens": 101,
+      "outputTokens": 898,
+      "latencyMs": 1572,
+      "tokensPerSec": 571.25,
+      "finishReason": "stop",
+      "status": "success"
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "promptCategory": "System Design Review",
+      "promptText": "Provide an architectural design review for a distributed conversation branching tree system. Discuss database indexing on (chatId, createdAt), recursive parent-pointer traversal, circular reference prevention, and client-side rendering considerations.",
+      "inputTokens": 110,
+      "outputTokens": 2048,
+      "latencyMs": 2769,
+      "tokensPerSec": 739.62,
+      "finishReason": "length",
+      "status": "success"
+    },
+    {
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "promptCategory": "Focused Definition",
+      "promptText": "What are the primary responsibilities of a database index in relational database management systems? Answer in 2 concise sentences.",
+      "inputTokens": 26,
+      "outputTokens": 0,
+      "latencyMs": 92,
+      "tokensPerSec": 0,
+      "status": "error",
+      "errorMessage": "Groq request failed: 404 {\"error\":{\"message\":\"The model `llama-3.1-8b-instant` does not exist or you do not have access to it.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}"
+    },
+    {
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "promptCategory": "Architectural Comparison",
+      "promptText": "Compare REST APIs and WebSockets for real-time collaborative applications. Detail latency, connection overhead, and bidirectional state synchronization in 3 bullet points each.",
+      "inputTokens": 30,
+      "outputTokens": 0,
+      "latencyMs": 134,
+      "tokensPerSec": 0,
+      "status": "error",
+      "errorMessage": "Groq request failed: 404 {\"error\":{\"message\":\"The model `llama-3.1-8b-instant` does not exist or you do not have access to it.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}"
+    },
+    {
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "promptCategory": "System Design Review",
+      "promptText": "Provide an architectural design review for a distributed conversation branching tree system. Discuss database indexing on (chatId, createdAt), recursive parent-pointer traversal, circular reference prevention, and client-side rendering considerations.",
+      "inputTokens": 38,
+      "outputTokens": 0,
+      "latencyMs": 231,
+      "tokensPerSec": 0,
+      "status": "error",
+      "errorMessage": "Groq request failed: 404 {\"error\":{\"message\":\"The model `llama-3.1-8b-instant` does not exist or you do not have access to it.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptCategory": "Focused Definition",
+      "promptText": "What are the primary responsibilities of a database index in relational database management systems? Answer in 2 concise sentences.",
+      "inputTokens": 24,
+      "outputTokens": 45,
+      "latencyMs": 2891,
+      "tokensPerSec": 15.57,
+      "finishReason": "STOP",
+      "status": "success"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptCategory": "Architectural Comparison",
+      "promptText": "Compare REST APIs and WebSockets for real-time collaborative applications. Detail latency, connection overhead, and bidirectional state synchronization in 3 bullet points each.",
+      "inputTokens": 31,
+      "outputTokens": 715,
+      "latencyMs": 8445,
+      "tokensPerSec": 84.67,
+      "finishReason": "STOP",
+      "status": "success"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptCategory": "System Design Review",
+      "promptText": "Provide an architectural design review for a distributed conversation branching tree system. Discuss database indexing on (chatId, createdAt), recursive parent-pointer traversal, circular reference prevention, and client-side rendering considerations.",
+      "inputTokens": 41,
+      "outputTokens": 415,
+      "latencyMs": 10771,
+      "tokensPerSec": 38.53,
+      "finishReason": "MAX_TOKENS",
+      "status": "success"
+    }
+  ]
+}

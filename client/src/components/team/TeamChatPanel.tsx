@@ -183,7 +183,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
 
         {/* Empty State */}
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center py-16 text-center">
+          <div className="flex h-full flex-col items-center justify-center py-16 text-center animate-fade-in">
             <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-signal-500/20 to-nebula-500/20 border border-signal-500/30">
               <MessagesSquare className="h-7 w-7 text-signal-400" />
               <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink-950 border border-nebula-500 text-nebula-300">
@@ -279,7 +279,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
             setIsAutoScrollLocked(true);
             scrollToBottom("smooth");
           }}
-          className="absolute bottom-24 right-8 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1017] text-cyan-300 border border-cyan-500/40 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:border-cyan-400 hover:text-white transition-all"
+          className="absolute bottom-24 right-8 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1017] text-cyan-300 border border-cyan-500/40 shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:border-cyan-400 hover:text-white transition-all animate-scale-in"
           title="Scroll to latest messages"
         >
           <ArrowDown className="h-4 w-4" />

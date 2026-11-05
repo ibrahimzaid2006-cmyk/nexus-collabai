@@ -258,13 +258,13 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Four Main Action Cards matching Reference Design & Prompt 4907 */}
+        {/* Four Main Action Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Personal Chat */}
-          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-cyan-500/40 hover:bg-[#0e131d] transition-all">
+          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-cyan-500/40 hover:bg-[#0e131d] hover:-translate-y-1 hover:shadow-[0_10px_25px_-5px_rgba(6,182,212,0.15)] transition-all duration-200">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 text-white shadow-[0_0_15px_rgba(6,182,212,0.4)] group-hover:scale-105 transition-transform">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 text-white shadow-[0_0_15px_rgba(6,182,212,0.4)] group-hover:scale-105 transition-transform duration-200">
                   <MessageSquare className="h-5 w-5" />
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full text-cyan-300 bg-cyan-950/50 border border-cyan-500/30">
@@ -282,14 +282,14 @@ export function DashboardPage() {
               <button
                 onClick={handleNewPersonalChat}
                 disabled={createChat.isPending}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-1 focus-visible:ring-cyan-400"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Chat</span>
               </button>
               <button
                 onClick={handleResumeLastChat}
-                className="px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] text-xs font-medium text-ink-300 hover:text-white transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] active:scale-[0.98] text-xs font-medium text-ink-300 hover:text-white transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-cyan-400"
                 title="Resume Recent"
               >
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -298,10 +298,10 @@ export function DashboardPage() {
           </div>
 
           {/* Card 2: Collab Workspace */}
-          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-purple-500/40 hover:bg-[#0e131d] transition-all">
+          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-purple-500/40 hover:bg-[#0e131d] hover:-translate-y-1 hover:shadow-[0_10px_25px_-5px_rgba(168,85,247,0.15)] transition-all duration-200">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] group-hover:scale-105 transition-transform">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] group-hover:scale-105 transition-transform duration-200">
                   <Users className="h-5 w-5" />
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full text-purple-300 bg-purple-950/50 border border-purple-500/30">
@@ -318,7 +318,7 @@ export function DashboardPage() {
             <div className="flex items-center gap-2 pt-2 border-t border-white/[0.04]">
               <button
                 onClick={() => setShowCreateWs(true)}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-1 focus-visible:ring-purple-400"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Create Workspace</span>
@@ -326,7 +326,7 @@ export function DashboardPage() {
               {collabWorkspaces.length > 0 && (
                 <button
                   onClick={() => navigate(`/workspace/${collabWorkspaces[0]._id}`)}
-                  className="px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] text-xs font-medium text-ink-300 hover:text-white transition-colors cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] active:scale-[0.98] text-xs font-medium text-ink-300 hover:text-white transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-purple-400"
                   title="Open Active Workspace"
                 >
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -336,10 +336,10 @@ export function DashboardPage() {
           </div>
 
           {/* Card 3: AI Intelligence Studio */}
-          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-indigo-500/40 hover:bg-[#0e131d] transition-all">
+          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-indigo-500/40 hover:bg-[#0e131d] hover:-translate-y-1 hover:shadow-[0_10px_25px_-5px_rgba(99,102,241,0.15)] transition-all duration-200">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-cyan-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.4)] group-hover:scale-105 transition-transform">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-cyan-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.4)] group-hover:scale-105 transition-transform duration-200">
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full text-indigo-300 bg-indigo-950/50 border border-indigo-500/30">
@@ -356,7 +356,7 @@ export function DashboardPage() {
             <div className="flex items-center gap-2 pt-2 border-t border-white/[0.04]">
               <Link
                 to="/tools"
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-1 focus-visible:ring-indigo-400"
               >
                 <span>Launch Studio</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -365,10 +365,10 @@ export function DashboardPage() {
           </div>
 
           {/* Card 4: Resource & Asset Library */}
-          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-emerald-500/40 hover:bg-[#0e131d] transition-all">
+          <div className="group rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 shadow-xl backdrop-blur-xl flex flex-col justify-between hover:border-emerald-500/40 hover:bg-[#0e131d] hover:-translate-y-1 hover:shadow-[0_10px_25px_-5px_rgba(16,185,129,0.15)] transition-all duration-200">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)] group-hover:scale-105 transition-transform">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)] group-hover:scale-105 transition-transform duration-200">
                   <BookOpen className="h-5 w-5" />
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full text-emerald-300 bg-emerald-950/50 border border-emerald-500/30">
@@ -385,7 +385,7 @@ export function DashboardPage() {
             <div className="flex items-center gap-2 pt-2 border-t border-white/[0.04]">
               <Link
                 to={effectiveWorkspaceId ? `/workspace/${effectiveWorkspaceId}/library` : "/library"}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer focus-visible:ring-1 focus-visible:ring-emerald-400"
               >
                 <span>Browse Library</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -717,7 +717,7 @@ export function DashboardPage() {
 
           {/* Library Content */}
           {libraryTab === "saved-images" ? (
-            <div>
+            <div className="animate-fade-in">
               {isSavedImagesLoading ? (
                 <div className="p-8 rounded-2xl border border-white/[0.06] bg-[#0c1017]/50 flex flex-col items-center justify-center gap-2 text-ink-400">
                   <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
@@ -819,7 +819,7 @@ export function DashboardPage() {
               )}
             </div>
           ) : (
-            <div>
+            <div className="animate-fade-in">
               {isAttachmentsLoading ? (
                 <div className="p-8 rounded-2xl border border-white/[0.06] bg-[#0c1017]/50 flex flex-col items-center justify-center gap-2 text-ink-400">
                   <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />

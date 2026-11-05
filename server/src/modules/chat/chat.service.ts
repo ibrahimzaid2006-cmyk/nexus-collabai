@@ -8,7 +8,15 @@ export interface SendMessageParams {
   branchId?: string | null;
   senderId: string;
   content: string;
-  attachments?: { url: string; publicId: string; mimeType: string; size: number }[];
+  attachments?: {
+    name?: string;
+    url: string;
+    publicId?: string;
+    mimeType: string;
+    size: number;
+    extractedText?: string;
+    status?: "processed" | "scanned_or_empty" | "error";
+  }[];
   model?: string;
 }
 
@@ -38,8 +46,15 @@ export async function sendMessageAndGenerateReply(params: SendMessageParams) {
       branchId,
       userMessage: {
         content,
-        imageUrls: attachments.map((a) => a.url),
-        attachments: attachments.map((a) => ({ url: a.url, mimeType: a.mimeType })),
+        imageUrls: attachments.filter((a) => a.mimeType?.startsWith("image/")).map((a) => a.url),
+        attachments: attachments.map((a) => ({
+          name: a.name,
+          url: a.url,
+          mimeType: a.mimeType,
+          extractedText: a.extractedText,
+          status: a.status,
+          size: a.size,
+        })),
       },
       model,
       excludeMessageId: userMessage._id,
@@ -56,6 +71,8 @@ export async function sendMessageAndGenerateReply(params: SendMessageParams) {
         model: aiResult.model,
         tokensUsed: (aiResult.inputTokens ?? 0) + (aiResult.outputTokens ?? 0),
         latency: aiResult.latencyMs,
+        fallbackFrom: aiResult.fallbackFrom,
+        status: "success",
       },
     });
 
@@ -66,19 +83,46 @@ export async function sendMessageAndGenerateReply(params: SendMessageParams) {
       aiResult.latencyMs,
       "success",
       aiResult.inputTokens,
-      aiResult.outputTokens
+      aiResult.outputTokens,
+      aiResult.fallbackFrom
     );
 
     return { userMessage, assistantMessage };
-  } catch (err) {
-    logger.error({ err, chatId }, "AI generation failed");
+  } catch (err: any) {
+    logger.error({ err: err?.message, chatId }, "AI generation failed");
+
+    const attemptedProvider = model && (model.startsWith("openai/") || model.includes("gpt-oss") || model.startsWith("llama") || model.startsWith("groq")) ? "groq" : "gemini";
+    const attemptedModel = model || (attemptedProvider === "groq" ? "openai/gpt-oss-20b" : "gemini-3.6-flash");
+
+    let errorContent = "Sorry, I couldn't generate a response right now. Please try again.";
+    const errString = String(err?.message || "").toLowerCase();
+    if (errString.includes("request too large") || errString.includes("rate_limit_exceeded") || err?.statusCode === 413) {
+      errorContent = `The conversation context exceeded the token limit for ${attemptedModel === "openai/gpt-oss-20b" ? "GPT OSS 20B" : attemptedModel}. Please try switching to Gemini 3.6 Flash or starting a new thread.`;
+    }
+
     const assistantMessage = await Message.create({
       chatId,
       branchId,
       senderId: null,
       role: "assistant",
-      content: "Sorry, I couldn't generate a response right now. Please try again.",
+      content: errorContent,
+      aiMetadata: {
+        provider: attemptedProvider,
+        model: attemptedModel,
+        tokensUsed: 0,
+        latency: 0,
+        status: "error",
+      },
     });
+
+    await logGeneration(
+      assistantMessage._id as Types.ObjectId,
+      attemptedProvider,
+      attemptedModel,
+      0,
+      "error"
+    );
+
     return { userMessage, assistantMessage, error: true };
   }
 }

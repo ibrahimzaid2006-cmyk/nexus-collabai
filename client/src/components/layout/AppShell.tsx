@@ -15,7 +15,7 @@ export function AppShell() {
       <TopBar />
       <div className="flex min-w-0 flex-1 overflow-hidden relative">
         {!isTools && <Sidebar />}
-        <main className="flex min-w-0 flex-1 overflow-hidden relative">
+        <main className="flex min-w-0 flex-1 overflow-hidden relative transition-all duration-300 ease-in-out">
           <Outlet />
         </main>
       </div>

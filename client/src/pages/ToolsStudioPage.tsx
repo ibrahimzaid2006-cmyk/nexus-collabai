@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Globe,
   Terminal,
@@ -21,15 +21,23 @@ import {
 import { api } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
-import { useChat } from "@/hooks/useChats";
+import { useChat, useChats, useCreateChat } from "@/hooks/useChats";
+import { useWorkspaces } from "@/hooks/useWorkspaces";
 import { Avatar } from "@/components/ui/Avatar";
 import { GeneratedImageActions } from "@/components/image/GeneratedImageActions";
 
 export function ToolsStudioPage() {
   const { workspaceId, chatId } = useParams();
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const addNotification = useUIStore((s) => s.addNotification);
   const { data: chat } = useChat(chatId);
+  const { data: workspaces } = useWorkspaces();
+  const personalWorkspace = workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+  const targetWorkspaceId = workspaceId || personalWorkspace?._id;
+  const { data: chats } = useChats(targetWorkspaceId);
+  const createChat = useCreateChat();
+  const [isInserting, setIsInserting] = useState(false);
 
   // Active Model State
   const [activeModel, setActiveModel] = useState<"gemini-3.6-flash" | "openai/gpt-oss-20b">("gemini-3.6-flash");
@@ -80,6 +88,73 @@ export function ToolsStudioPage() {
       addNotification(err.response?.data?.message || "Failed to search the web", "error");
     } finally {
       setSearchLoading(false);
+    }
+  };
+
+  const handleInsertIntoComposer = async () => {
+    if (!searchResult) {
+      addNotification("No search results to insert", "error");
+      return;
+    }
+
+    const sourcesText =
+      searchSources && searchSources.length > 0
+        ? `\n\nSources: ${searchSources.map((s) => `[${s}]`).join(" ")}`
+        : "";
+    const textToInsert = `${searchResult}${sourcesText}`;
+
+    // Case 1: If user is in guest mode (unauthenticated)
+    if (!user) {
+      navigate(`/guest?prompt=${encodeURIComponent(textToInsert)}`, {
+        state: { prompt: textToInsert },
+      });
+      addNotification("Search context loaded into Guest composer", "info");
+      return;
+    }
+
+    // Case 2: Explicit chat context exists in URL params
+    if (workspaceId && chatId) {
+      navigate(`/workspace/${workspaceId}/chat/${chatId}?prompt=${encodeURIComponent(textToInsert)}`, {
+        state: { prompt: textToInsert },
+      });
+      addNotification("Search context loaded into active conversation", "info");
+      return;
+    }
+
+    // Case 3: Authenticated user from /tools or /workspace/:workspaceId/tools
+    setIsInserting(true);
+    try {
+      const wsId = targetWorkspaceId;
+      if (!wsId) {
+        navigate(`/dashboard`, { state: { prompt: textToInsert } });
+        addNotification("Search context copied. Select a chat to continue.", "info");
+        return;
+      }
+
+      // If existing chats exist in the workspace, route to the most recent one
+      if (chats && chats.length > 0) {
+        const targetChatId = chatId || chats[0]._id;
+        navigate(`/workspace/${wsId}/chat/${targetChatId}?prompt=${encodeURIComponent(textToInsert)}`, {
+          state: { prompt: textToInsert },
+        });
+        addNotification("Search context loaded into conversation", "info");
+        return;
+      }
+
+      // Otherwise, create a new chat in this workspace
+      const newChat = await createChat.mutateAsync({
+        workspaceId: wsId,
+        title: searchQuery ? `Search: ${searchQuery.slice(0, 25)}` : "New chat",
+      });
+      navigate(`/workspace/${wsId}/chat/${newChat._id}?prompt=${encodeURIComponent(textToInsert)}`, {
+        state: { prompt: textToInsert },
+      });
+      addNotification("Search context loaded into new conversation", "info");
+    } catch (err) {
+      navigate(`/dashboard`, { state: { prompt: textToInsert } });
+      addNotification("Navigated to dashboard", "info");
+    } finally {
+      setIsInserting(false);
     }
   };
 
@@ -191,13 +266,15 @@ export function ToolsStudioPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Link
-                    to={workspaceId && chatId ? `/workspace/${workspaceId}/chat/${chatId}` : `/`}
-                    onClick={() => addNotification("Search context loaded into active conversation", "info")}
-                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:brightness-110 text-xs font-semibold text-white shadow-[0_0_12px_rgba(168,85,247,0.3)] transition-all flex items-center gap-1.5"
+                  <button
+                    type="button"
+                    onClick={handleInsertIntoComposer}
+                    disabled={isInserting || !searchResult}
+                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 hover:brightness-110 text-xs font-semibold text-white shadow-[0_0_12px_rgba(168,85,247,0.3)] transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
+                    {isInserting && <Loader2 className="h-3 w-3 animate-spin" />}
                     <span>Insert into Composer</span>
-                  </Link>
+                  </button>
 
                   <button
                     onClick={() => {

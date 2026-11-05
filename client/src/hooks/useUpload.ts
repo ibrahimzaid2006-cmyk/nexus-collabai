@@ -28,6 +28,21 @@ export function useFileUpload() {
   });
 }
 
+export function useMultipleFilesUpload() {
+  return useMutation({
+    mutationFn: async (files: File[]) => {
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append("files", file);
+      }
+      const { data } = await api.post<{ attachments: MessageAttachment[] }>("/api/uploads/files", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return data.attachments;
+    },
+  });
+}
+
 export interface EnhancePromptParams {
   prompt: string;
   model?: string;

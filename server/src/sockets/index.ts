@@ -97,7 +97,21 @@ export function initSocketServer(httpServer: HttpServer): Server {
 
     socket.on(
       "message:send",
-      async (payload: { chatId: string; branchId?: string | null; content: string }) => {
+      async (payload: {
+        chatId: string;
+        branchId?: string | null;
+        content: string;
+        attachments?: Array<{
+          name?: string;
+          url: string;
+          publicId?: string;
+          mimeType: string;
+          size: number;
+          extractedText?: string;
+          status?: "processed" | "scanned_or_empty" | "error";
+        }>;
+        model?: string;
+      }) => {
         try {
           if (!(await canAccessChat(userId, payload.chatId))) {
             socket.emit("error", { message: "Not authorized for this chat" });
@@ -112,6 +126,8 @@ export function initSocketServer(httpServer: HttpServer): Server {
             branchId: payload.branchId ?? null,
             senderId: userId,
             content: payload.content,
+            attachments: payload.attachments,
+            model: payload.model,
           });
 
           io!.to(room).emit("message:new", { message: userMessage });

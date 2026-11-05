@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ImagePlus, Paperclip, Send, Sparkles, X, Mic, MicOff, ChevronDown, Check } from "lucide-react";
-import { useImageUpload, usePromptEnhancer } from "@/hooks/useUpload";
+import { useMultipleFilesUpload, useFileUpload, usePromptEnhancer } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
 import { useUIStore } from "@/store/uiStore";
+import { FileAttachmentCard } from "./FileAttachmentCard";
 
 function combineText(base: string, speech: string): string {
   if (!base || !base.trim()) return speech;
@@ -49,9 +50,31 @@ export function PromptComposer({
         setModelPickerOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && modelPickerOpen) {
+        setModelPickerOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modelPickerOpen]);
+
+  // Protect active AI streaming / in-flight requests from accidental navigation or tab closure
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (sending) {
+        e.preventDefault();
+        e.returnValue = "An AI operation is currently processing. Are you sure you want to leave?";
+        return e.returnValue;
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [sending]);
 
   useEffect(() => {
     if (externalStartVoice) {
@@ -72,13 +95,23 @@ export function PromptComposer({
     textRef.current = text;
   }, [text]);
 
+  // Cleanly abort speech recognition on component unmount
+  useEffect(() => {
+    return () => {
+      stopListening(true);
+    };
+  }, []);
+
   const recognitionRef = useRef<any>(null);
   const isStartingRef = useRef(false);
   const isListeningRef = useRef(false);
   const baseTextRef = useRef("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const upload = useImageUpload();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileUpload = useFileUpload();
+  const multiUpload = useMultipleFilesUpload();
   const enhance = usePromptEnhancer();
 
   const stopListening = (abort = false) => {
@@ -207,23 +240,49 @@ export function PromptComposer({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    const promptToSend = trimmed || (attachments.length > 0 ? "Please summarize and analyze the attached document(s)." : "");
+    if (!promptToSend || sending || isUploading) return;
     if (isListeningRef.current || recognitionRef.current) {
       stopListening(true);
     }
-    onSend(trimmed, attachments);
+    onSend(promptToSend, attachments);
     setText("");
     baseTextRef.current = "";
     setAttachments([]);
     setRefinedPreview(null);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const attachment = await upload.mutateAsync(file);
-    setAttachments((prev) => [...prev, attachment]);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const handleFilesUpload = async (fileList: FileList | File[] | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const filesArray = Array.from(fileList);
+
+    // Validate file sizes (limit 25MB per file)
+    const MAX_SIZE = 25 * 1024 * 1024;
+    const oversized = filesArray.find((f) => f.size > MAX_SIZE);
+    if (oversized) {
+      addNotification(`File "${oversized.name}" exceeds the 25MB upload limit.`, "error");
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      if (filesArray.length === 1) {
+        const file = filesArray[0];
+        const attachment = await fileUpload.mutateAsync(file);
+        setAttachments((prev) => [...prev, attachment]);
+      } else {
+        const uploaded = await multiUpload.mutateAsync(filesArray);
+        setAttachments((prev) => [...prev, ...uploaded]);
+      }
+    } catch (err: any) {
+      console.error("Upload failed", err);
+      const msg = err?.response?.data?.message || err?.message || "Failed to upload file(s)";
+      addNotification(msg, "error");
+    } finally {
+      setIsUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      if (docInputRef.current) docInputRef.current.value = "";
+    }
   };
 
   const handleRefine = async () => {
@@ -268,19 +327,44 @@ export function PromptComposer({
     <form onSubmit={handleSubmit} className="border-t border-white/[0.08] bg-[#080b11]/90 p-3 backdrop-blur-xl md:p-4">
       <div className="mx-auto max-w-3xl">
         {attachments.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-2">
-            {attachments.map((a) => (
-              <div key={a.publicId} className="relative">
-                <img src={a.url} alt="upload preview" className="h-16 w-16 rounded-lg object-cover" />
-                <button
-                  type="button"
-                  className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-950 p-0.5 text-ink-300 hover:text-ink-100"
-                  onClick={() => setAttachments((prev) => prev.filter((x) => x.publicId !== a.publicId))}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
+          <div className="mb-2 flex flex-wrap gap-2 items-center">
+            {attachments.map((a, idx) => {
+              const isImage = a.mimeType?.startsWith("image/");
+              if (isImage) {
+                return (
+                  <div key={a.publicId || idx} className="relative group">
+                    <img
+                      src={a.url}
+                      alt={a.name || "Upload preview"}
+                      className="h-14 w-14 rounded-xl object-cover border border-white/10 shadow-sm"
+                    />
+                    <button
+                      type="button"
+                      className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-950/90 border border-white/20 p-1 text-ink-300 hover:text-white transition-colors"
+                      onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Remove image"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <FileAttachmentCard
+                  key={a.publicId || idx}
+                  attachment={a}
+                  compact
+                  onRemove={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {isUploading && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-300">
+            <Spinner className="h-3.5 w-3.5 text-cyan-400" />
+            <span>Processing and extracting document contents...</span>
           </div>
         )}
 
@@ -367,29 +451,42 @@ export function PromptComposer({
           <div className="flex items-center justify-between border-t border-white/[0.04] pt-2 mt-1">
             {/* Left Tools */}
             <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Hidden file inputs for Images and Documents (both supporting multi-file selection) */}
               <input
-                ref={fileInputRef}
+                ref={imageInputRef}
                 type="file"
-                accept="image/*,.pdf,.doc,.docx,.txt"
+                accept="image/*"
+                multiple
                 className="hidden"
-                onChange={handleFileChange}
+                onChange={(e) => handleFilesUpload(e.target.files)}
               />
+              <input
+                ref={docInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md,.xlsx,.xls,.csv,.pptx,.ppt,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.html,.css,.json,.xml,.sql"
+                multiple
+                className="hidden"
+                onChange={(e) => handleFilesUpload(e.target.files)}
+              />
+
+              {/* Attach Image button */}
               <button
                 type="button"
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.06] transition-colors"
-                title="Attach image"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={upload.isPending}
+                title="Attach image(s)"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isUploading || sending}
               >
-                {upload.isPending ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+                {isUploading ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
               </button>
 
+              {/* Attach Document or File button */}
               <button
                 type="button"
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.06] transition-colors"
-                title="Attach document or file"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={upload.isPending}
+                title="Attach document(s) or file(s) (PDF, Word, Excel, PPTX, Code, Text)"
+                onClick={() => docInputRef.current?.click()}
+                disabled={isUploading || sending}
               >
                 <Paperclip className="h-4 w-4" />
               </button>
@@ -442,7 +539,7 @@ export function PromptComposer({
                   </button>
 
                   {modelPickerOpen && (
-                    <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl border border-white/[0.1] bg-[#0c1017] p-1.5 shadow-2xl backdrop-blur-xl z-50">
+                    <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl border border-white/[0.1] bg-[#0c1017] p-1.5 shadow-2xl backdrop-blur-xl z-50 animate-dropdown">
                       <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
                         Select AI Model
                       </div>
@@ -480,9 +577,9 @@ export function PromptComposer({
               <button
                 type="submit"
                 className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(99,102,241,0.6)] transition-all disabled:opacity-40"
-                disabled={sending || !text.trim()}
+                disabled={sending || isUploading || (!text.trim() && attachments.length === 0)}
               >
-                {sending ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Send className="h-3.5 w-3.5" />}
+                {sending || isUploading ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Send className="h-3.5 w-3.5" />}
                 <span>Send</span>
               </button>
             </div>

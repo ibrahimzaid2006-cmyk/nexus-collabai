@@ -157,13 +157,37 @@ export function ChatSidebar({
       {/* Chat List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {isLoading ? (
-          <div className="flex justify-center py-6">
-            <Spinner />
+          <div className="space-y-2 p-1">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-12 rounded-xl skeleton-shimmer" />
+            ))}
           </div>
         ) : filteredChats.length === 0 ? (
-          <p className="px-2 py-4 text-xs text-ink-500 text-center">No chats found.</p>
+          <div className="px-3 py-8 text-center flex flex-col items-center justify-center gap-2 animate-fade-in">
+            <div className="h-8 w-8 rounded-xl bg-white/[0.04] flex items-center justify-center text-ink-500">
+              <MessageSquare className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-ink-200">
+                {search ? "No matching chats" : "No conversations yet"}
+              </p>
+              <p className="text-[11px] text-ink-500 mt-0.5 max-w-[180px]">
+                {search ? "Try a different search term" : "Start a new conversation thread to begin"}
+              </p>
+            </div>
+            {!search && (
+              <button
+                onClick={handleCreateChat}
+                disabled={createChat.isPending}
+                className="mt-2 text-xs text-cyan-400 hover:text-cyan-300 hover:underline flex items-center gap-1 font-medium transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Create chat</span>
+              </button>
+            )}
+          </div>
         ) : (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 animate-fade-in">
             {filteredChats.map((chat) => (
               <ChatListItem 
                 key={chat._id} 

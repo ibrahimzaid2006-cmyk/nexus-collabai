@@ -1,5 +1,5 @@
 import { FormEvent, useRef, useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { Send, Settings, SquarePen, LogIn, Sparkles, Loader2, Bot, User } from "lucide-react";
 import { Starfield } from "@/components/layout/Starfield";
 import { api } from "@/services/api";
@@ -12,6 +12,7 @@ interface GuestMessage {
 
 export function GuestPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<GuestMessage[]>([]);
   const [text, setText] = useState(searchParams.get("prompt") || "");
   const [loading, setLoading] = useState(false);
@@ -20,10 +21,14 @@ export function GuestPage() {
 
   useEffect(() => {
     const promptQuery = searchParams.get("prompt");
-    if (promptQuery && messages.length === 0) {
-      setText(promptQuery);
+    if (promptQuery) {
+      setText((prev) => (prev ? `${prev}\n\n${promptQuery}` : promptQuery));
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("prompt");
+      const nextQuery = nextParams.toString();
+      navigate(`/guest${nextQuery ? `?${nextQuery}` : ""}`, { replace: true });
     }
-  }, [searchParams]);
+  }, [searchParams, navigate]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -131,7 +136,7 @@ export function GuestPage() {
         {/* Message Stream */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center px-4">
+            <div className="flex h-full flex-col items-center justify-center text-center px-4 animate-fade-in">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 shadow-[0_0_20px_rgba(99,102,241,0.5)]">
                 <span className="font-display text-2xl font-semibold text-white">N</span>
               </div>
@@ -150,7 +155,7 @@ export function GuestPage() {
                   <button
                     key={i}
                     onClick={() => setText(sample)}
-                    className="panel p-3 text-left text-xs text-ink-300 hover:text-white hover:border-cyan-500/40 transition-all duration-200 border border-white/[0.08] bg-[#0c1017]/90 hover:shadow-[0_0_15px_rgba(6,182,212,0.15)]"
+                    className="panel p-3 text-left text-xs text-ink-300 hover:text-white hover:border-cyan-500/40 transition-all duration-200 border border-white/[0.08] bg-[#0c1017]/90 hover:shadow-[0_0_15px_rgba(6,182,212,0.15)] hover:-translate-y-0.5 outline-none focus-visible:ring-1 focus-visible:ring-cyan-400"
                   >
                     "{sample}"
                   </button>

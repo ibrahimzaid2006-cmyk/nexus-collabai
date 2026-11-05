@@ -21,11 +21,14 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
       className="relative inline-flex"
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
+      onFocus={() => setShow(true)}
+      onBlur={() => setShow(false)}
     >
       {children}
       {show && (
         <div
-          className={`absolute z-50 whitespace-nowrap rounded-lg bg-[#0c1017] px-2.5 py-1 text-xs text-white shadow-2xl border border-white/[0.1] backdrop-blur-md ${positions[side]}`}
+          role="tooltip"
+          className={`absolute z-50 pointer-events-none whitespace-nowrap rounded-lg bg-[#0c1017] px-2.5 py-1 text-xs text-white shadow-2xl border border-white/[0.1] backdrop-blur-md animate-fade-in ${positions[side]}`}
         >
           {content}
         </div>

@@ -1,0 +1,162 @@
+{
+  "benchmark": "Prompt Enhancement Corpus Statistical Evaluation",
+  "timestamp": "2026-11-01T20:05:59.068Z",
+  "corpusStats": {
+    "sampleSize": 8,
+    "expansionRatioStats": {
+      "count": 8,
+      "mean": 40.86,
+      "median": 42.73,
+      "min": 22.43,
+      "max": 53,
+      "stdDev": 11.36
+    },
+    "latencyStats": {
+      "count": 8,
+      "mean": 5939.63,
+      "median": 6461,
+      "min": 3463,
+      "max": 8032,
+      "stdDev": 1756.76
+    },
+    "enhancedWordCountStats": {
+      "count": 8,
+      "mean": 410.75,
+      "median": 388,
+      "min": 314,
+      "max": 520,
+      "stdDev": 90.52
+    }
+  },
+  "evaluations": [
+    {
+      "domain": "Frontend UI",
+      "originalPrompt": "Create a login form in React with validation",
+      "originalWords": 8,
+      "originalChars": 44,
+      "enhancedPrompt": "Design and implement a complete, production-ready Login Form component in modern React (using TypeScript). The solution should focus on user experience, accessibility, security best practices, and clean code architecture.\n\n### Requirements:\n\n1. **Tech Stack & Libraries:**\n   * **Framework:** React 18+ (Functional Components with Hooks).\n   * **Language:** TypeScript with strict type definitions.\n   * **Form & Validation:** Use **React Hook Form** combined with **Zod** schema validation (or provide a clean, dependency-free alternative using standard `useState`/`useReducer` alongside custom validation logic, clearly commented).\n   * **Styling:** Tailwind CSS (or clean modular CSS) for modern, responsive, and visually appealing UI.\n\n2. **Form Structure & Features:**\n   * **Email/Username Field:** Input field with validation for required input and valid email format.\n   * **Password Field:** Input field with validation (required, minimum length, complexity rules if applicable) and a toggle button to switch between showing and hiding the password text.\n   * **Remember Me Checkbox:** A functional checkbox for persisting session state.\n   * **Forgot Password Link:** A styled link for credential recovery.\n   * **Submit Button:** Dynamic button showing a loading spinner/disabled state while submission is pending.\n   * **Error Handling:** \n     * Inline, real-time or on-blur validation error messages below each respective input.\n     * Global server error message alert box (mocking a failed login attempt).\n\n3. **Accessibility (a11y) & UX:**\n   * Semantic HTML structure (`<form>`, `<label>`, `<input>`, `<button>`).\n   * Proper `htmlFor`, `id`, `type`, `autoComplete`, and `aria-*` attributes (e.g., `aria-invalid`, `aria-describedby` for error messages).\n   * Full keyboard navigation support and clear focus indicators.\n\n4. **Security Best Practices:**\n   * Proper input sanitization handling.\n   * Appropriate `autoComplete` attributes (`current-password`, `username`).\n\n### Deliverables:\n\n1. **Complete Code Implementation:** Provide fully functional, ready-to-use code files without truncating any parts or using placeholder comments like `// implement later`.\n2. **Mock API Integration:** Include an asynchronous `onSubmit` handler demonstrating how to handle loading states, success responses, and API error catching (e.g., simulating a 1.5-second network request).\n3. **Usage Example:** Show how to import and render the Login Form within a parent App component.\n4. **Brief Architecture Explanation:** Summarize key design choices, state management decisions, and accessibility features implemented.",
+      "enhancedWords": 337,
+      "enhancedChars": 2623,
+      "expansionRatio": 42.13,
+      "latencyMs": 6672,
+      "detectedConstraints": [
+        "Strict Type Definitions",
+        "Error Handling & Status Codes",
+        "Input Validation & Security",
+        "Architectural Design Patterns"
+      ]
+    },
+    {
+      "domain": "Backend API",
+      "originalPrompt": "Build a REST endpoint for user profile updates in Express",
+      "originalWords": 10,
+      "originalChars": 57,
+      "enhancedPrompt": "Design and implement a production-ready RESTful API endpoint for user profile updates using Node.js and Express.js. \n\n### Objective\nProvide a fully functional, secure, and well-structured implementation that demonstrates industry best practices for modern Express.js backend development.\n\n### Technical & Architectural Requirements\n\n1. **Endpoint Specifications:**\n   * **HTTP Method:** `PATCH` (for partial updates) or `PUT` (for full updates). Explicitly explain the choice made.\n   * **Route Path:** `/api/v1/users/profile` or `/api/v1/users/:id`\n   * **Payload Fields:** Allow updates to standard fields such as `name`, `email`, `bio`, `avatarUrl`, and `phoneNumber`.\n\n2. **Security & Authorization:**\n   * Include an authentication middleware placeholder (e.g., JWT verification) that attaches the authenticated user's context (`req.user`) to the request object.\n   * **Authorization Check:** Ensure users can only update their own profile (or admins can update any profile).\n   * **Mass Assignment Prevention:** Explicitly sanitize and whitelist incoming fields to prevent malicious payload injections (e.g., preventing users from updating restricted fields like `role`, `id`, `password`, or `isVerified`).\n\n3. **Input Validation & Sanitization:**\n   * Use a standard validation library (e.g., `express-validator`, `Zod`, or `Joi`).\n   * Validate email formats, string lengths, and URL formats for avatars.\n   * Sanitize string inputs to prevent XSS and SQL/NoSQL injection.\n\n4. **Error Handling & HTTP Status Codes:**\n   * Implement robust error handling returning structured JSON responses (e.g., `{ success: false, error: { message, details } }`).\n   * Return appropriate status codes:\n     * `200 OK` for successful updates.\n     * `400 Bad Request` for invalid payload/validation failures.\n     * `401 Unauthorized` if the user is unauthenticated.\n     * `403 Forbidden` if the user tries to modify another user's profile.\n     * `404 Not Found` if the targeted user profile does not exist.\n     * `500 Internal Server Error` for unhandled database/server errors.\n\n5. **Code Structure:**\n   * Write clean, modular, modern JavaScript (ES6+ with `async/await`) or TypeScript.\n   * Structure the solution logically (e.g., Router, Controller, Validation Middleware, and Data Layer/ORM mock like Mongoose or Prisma).\n\n### Expected Output\n1. **Complete Code Implementation:**\n   * Middleware for authentication and validation.\n   * Controller function handling the core logic.\n   * Route definition linking everything together.\n2. **Usage Examples:**\n   * Sample request payload (JSON).\n   * Sample success response JSON (Status `200`).\n   * Sample validation error response JSON (Status `400`).\n   * A example `cURL` command to test the endpoint.",
+      "enhancedWords": 365,
+      "enhancedChars": 2752,
+      "expansionRatio": 36.5,
+      "latencyMs": 6250,
+      "detectedConstraints": [
+        "Strict Type Definitions",
+        "Error Handling & Status Codes",
+        "Input Validation & Security",
+        "Architectural Design Patterns"
+      ]
+    },
+    {
+      "domain": "Database Schema",
+      "originalPrompt": "Design a PostgreSQL schema for an e-commerce order management system",
+      "originalWords": 10,
+      "originalChars": 68,
+      "enhancedPrompt": "You are an expert Database Architect specializing in PostgreSQL. Design a robust, scalable, and production-grade PostgreSQL database schema for an enterprise E-commerce Order Management System (OMS).\n\n### System Scope & Core Requirements\nThe schema must support a high-concurrency e-commerce platform handling catalog management, inventory tracking, order processing, dynamic promotions, payment processing, dynamic customer addresses, and order fulfillment tracking.\n\n### Key Entities & Functional Requirements\n1. **Users & Authentication:**\n   - Support for customer profiles, contact info, and role-based access control (e.g., Customer, Admin, Support Agent).\n   - Support for multiple shipping and billing addresses per customer, with a designated primary address.\n\n2. **Catalog & Inventory Management:**\n   - Product categories with hierarchical structure (parent/child relationship).\n   - Products and Product Variants (e.g., size, color, SKU management).\n   - Inventory tracking per variant across one or multiple warehouse locations, including reserved inventory (items in active carts/pending checkout) versus available inventory.\n   - Dynamic product attributes using PostgreSQL `JSONB` features where appropriate.\n\n3. **Orders & Order Items:**\n   - Orders tied to customers, recording global status (e.g., `PENDING`, `PAID`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`, `REFUNDED`).\n   - Immutable snapshotting of customer details, shipping/billing addresses, product prices, tax, and discounts at the exact moment the order is placed to protect against future price or address modifications.\n   - Support for partial fulfillment (splitting an order into multiple shipments).\n\n4. **Promotions & Discounts:**\n   - Support for discount codes/coupons (percentage, fixed amount) applied at the order level or order item level.\n\n5. **Payments & Transactions:**\n   - Tracking multiple payment attempts, transaction IDs from gateways (e.g., Stripe, PayPal), payment methods, currency, and payment statuses.\n\n6. **Fulfillment & Shipping:**\n   - Tracking shipments, carriers (e.g., FedEx, UPS), tracking numbers, shipping costs, and dispatch/delivery timestamps.\n\n7. **Audit & History Logs:**\n   - Comprehensive status transition history for orders and shipments to maintain a complete audit trail.\n\n### Technical & PostgreSQL-Specific Instructions\n- **Data Types:** Use modern PostgreSQL data types appropriately (e.g., `UUID` for primary keys, `TIMESTAMPTZ` for microsecond-accurate timezones, `NUMERIC(12,4)` for currency/prices, `JSONB` for flexible operational metadata).\n- **Integrity Constraints:** Include explicit Primary Keys, Foreign Keys (with appropriate `ON DELETE` rules), `UNIQUE` constraints (e.g., SKUs, emails), and `CHECK` constraints (e.g., non-negative prices or inventory counts).\n- **Performance & Indexing:** Define explicit indexes (B-Tree, Partial Indexes, Composite Indexes, GIN indexes for JSONB) optimized for common query patterns (e.g., lookup by SKU, order filtering by customer and date range, inventory checks).\n- **Automation:** Include triggers or functions for automatically updating `updated_at` timestamps.\n\n### Required Deliverables\nPlease structure your response into the following clean sections:\n\n1. **Architecture & Design Rationale:** Briefly explain key design decisions (e.g., handling price snapshots, concurrency control during inventory deduction, normalized vs. JSONB choices).\n2. **Text-based ERD (or Mermaid Diagram):** Provide an entity-relationship visual overview of the tables and their primary/foreign key connections.\n3. **Complete SQL DDL Script:** Provide executable PostgreSQL DDL code including extensions, ENUM types, tables, constraints, foreign keys, indexes, and triggers.\n4. **Key Query Examples:** Show 2-3 sample complex SQL queries (e.g., calculating total revenue including discounts, fetching a complete customer order summary with fulfillment status, or updating inventory atomically during order placement).",
+      "enhancedWords": 507,
+      "enhancedChars": 3991,
+      "expansionRatio": 50.7,
+      "latencyMs": 7234,
+      "detectedConstraints": [
+        "Strict Type Definitions",
+        "Error Handling & Status Codes",
+        "Input Validation & Security",
+        "Performance Optimization",
+        "Architectural Design Patterns"
+      ]
+    },
+    {
+      "domain": "System Architecture",
+      "originalPrompt": "Architect a distributed event-driven notification service with Redis and WebSockets",
+      "originalWords": 10,
+      "originalChars": 83,
+      "enhancedPrompt": "Design a production-grade, distributed, event-driven notification service capable of supporting millions of concurrent real-time WebSocket connections with sub-second latency. The system must leverage Redis as the message broker/state store and handle horizontal scaling seamlessly.\n\nProvide a comprehensive architectural blueprint detailing the following aspects:\n\n### 1. High-Level System Architecture & Component Breakdown\n* **Architectural Diagram (Text-based/Mermaid):** End-to-end data flow from event producers to client devices.\n* **Component Descriptions & Responsibilities:**\n  * **Ingestion API / Event Producers:** How external services publish notification events.\n  * **API Gateway / L7 Load Balancers:** Reverse proxy layer handling SSL termination, rate limiting, and HTTP-to-WebSocket upgrades.\n  * **Stateful WebSocket Gateways (Edge Nodes):** Fleet of stateless/stateful servers managing active client connections.\n  * **Redis Layer:** Detailed usage breakdown (Pub/Sub for real-time routing, Redis Streams/Sorted Sets for message ordering/persistence, Redis Hashes for connection mapping).\n  * **Persistent Storage & Offline Store:** DB (e.g., PostgreSQL/Cassandra) for historical notifications, user preferences, and offline message storage.\n\n### 2. Connection Management & Dynamic Routing Strategy\n* Explain how the system tracks which user (e.g., `user_id_123`) is connected to which specific WebSocket gateway instance (e.g., `ws-node-04`).\n* Detail the registry mechanism (e.g., Redis Hashes/Presence stores) including TTLs, heartbeats, and handling abrupt client disconnections (zombie connections).\n* Contrast **Redis Pub/Sub** vs. **Redis Streams** for routing messages to dynamic server instances, outlining trade-offs in throughput, memory usage, and reliability.\n\n### 3. Reliability, Guaranteed Delivery & Message Ordering\n* **Delivery Guarantees:** Strategies for achieving At-Least-Once delivery.\n* **Offline Client Catch-Up:** How clients sync unread or missed notifications upon reconnecting (using sequence numbers, message IDs, or timestamps).\n* **Acknowledgments (ACKs) & Retries:** Client-to-server ACK handling, handling lost ACKs, and idempotency key usage to prevent duplicate notifications.\n\n### 4. Scalability, Load Balancing & High Availability\n* **WebSocket Load Balancing:** Strategy for balancing long-lived connections (e.g., least connections algorithm, IP hash, HTTP 101 Switching Protocols handling).\n* **Redis Scaling:** Cluster topology (Sentinel vs. Redis Cluster), sharding strategies for user presence keys and notification streams, and mitigating hot keys (e.g., broadcast notifications to millions of users simultaneously).\n* **Backpressure & Rate Limiting:** Protecting WebSocket nodes and clients from message floods.\n\n### 5. Security & Authentication Pipeline\n* **Handshake Authentication:** Validating short-lived JWTs or OAuth tokens during the initial HTTP upgrade request.\n* **Connection Refresh & Expiration:** Handling token expiration on long-lived connections without forcing a hard reconnect.\n* **Authorization & Channel Security:** Ensuring users can only subscribe to and receive their authorized notification channels.\n\n### 6. Edge Cases & Resilience Engineering\n* **Thundering Herd Problem:** Mitigation strategy when a large Redis instance fails or thousands of clients attempt to reconnect simultaneously after a network disruption.\n* **Graceful Degradation:** Fallbacks when WebSocket connections fail (e.g., Server-Sent Events (SSE) or Long Polling).\n* **Zero-Downtime Deployment:** How to deploy new code to WebSocket gateway nodes without dropping all active connections instantly.\n\n### 7. Code/Pseudocode Implementation Blueprint\nProvide minimalist, concrete code snippets (using Node.js/Go/Python) illustrating:\n1. **WebSocket Server:** Connection upgrade, authentication, registering the connection in Redis, and listening to the user-specific Redis channel.\n2. **Event Publisher:** Taking an incoming notification payload, looking up destination routes, and publishing to the Redis backbone.",
+      "enhancedWords": 514,
+      "enhancedChars": 4076,
+      "expansionRatio": 51.4,
+      "latencyMs": 8032,
+      "detectedConstraints": [
+        "Error Handling & Status Codes",
+        "Input Validation & Security",
+        "Architectural Design Patterns"
+      ]
+    },
+    {
+      "domain": "DevOps / CI-CD",
+      "originalPrompt": "Write a production Dockerfile and Docker Compose setup for a Node.js API with health checks",
+      "originalWords": 15,
+      "originalChars": 91,
+      "enhancedPrompt": "Act as a Senior DevOps Engineer and Node.js Infrastructure Specialist. Provide a complete, security-hardened, production-ready containerization setup for a Node.js (Express/Fastify/Koa) REST API.\n\nYour response must include fully functional, production-ready code for all of the following components:\n\n### 1. Multi-Stage `Dockerfile`\n* **Base Image:** Use a minimal, official Alpine or Slim LTS image (e.g., `node:20-alpine`).\n* **Multi-Stage Build:**\n  * **Stage 1 (`builder`):** Install all dependencies (including `devDependencies`), build TypeScript or compile assets if necessary, and clean up.\n  * **Stage 2 (`production`):** Copy only production dependencies (`npm ci --omit=dev` / `npm ci --only=production`) and built artifacts from the builder stage to keep the final image size minimal.\n* **Security & Best Practices:**\n  * Set `NODE_ENV=production`.\n  * Run the process under a non-root user (e.g., the built-in `node` user).\n  * Handle process signaling correctly (e.g., using `tini` or `dumb-init` to ensure `SIGTERM` and `SIGINT` signals are handled properly for graceful shutdowns).\n  * Layer caching optimization: Copy `package.json` and `package-lock.json` before copying the rest of the source code.\n* **Built-in `HEALTHCHECK`:** Include an explicit `HEALTHCHECK` instruction in the Dockerfile using a lightweight native HTTP request (e.g., via a small inline Node script or `curl`/`wget` if installed) targeting the API's `/health` endpoint.\n\n### 2. `docker-compose.yml` (Production-Oriented)\n* Use the modern Compose specification format.\n* Define the Node.js API service built from the local `Dockerfile`.\n* **Health Check Integration:** Configure service-level `healthcheck` parameters (interval, timeout, retries, start period).\n* **Resource Limits:** Define realistic CPU and memory limits (`deploy.resources.limits` and `reservations`).\n* **Restart Policy:** Set `restart: unless-stopped`.\n* **Logging:** Configure standard log driver limits (e.g., `json-file` with `max-size` and `max-file` settings to prevent disk overflow).\n* **Security & Environment:** Show how to pass environment variables securely using an `.env` file or environment block, and expose only the required ports.\n* **Networking:** Define an isolated bridge network for the service.\n\n### 3. `.dockerignore`\n* Provide a comprehensive `.dockerignore` file excluding `node_modules`, build artifacts, `.env` files, git logs, test files, and IDE configurations.\n\n### 4. Lightweight Health Check Script (`healthcheck.js`)\n* Provide a standalone, zero-dependency Node.js script (`healthcheck.js`) that can be executed by the Docker `HEALTHCHECK` instruction to perform an internal HTTP GET request to `http://localhost:${PORT}/health` and exit with code `0` (success) or `1` (failure).\n\n### 5. Verification & Deployment Instructions\n* Include clear terminal commands to build, run, inspect health status (`docker inspect` / `docker compose ps`), and test graceful shutdown behavior.\n\nEnsure all code blocks are complete, properly formatted, and contain zero placeholder logic or incomplete snippets.",
+      "enhancedWords": 411,
+      "enhancedChars": 3089,
+      "expansionRatio": 27.4,
+      "latencyMs": 7490,
+      "detectedConstraints": [
+        "Strict Type Definitions",
+        "Error Handling & Status Codes",
+        "Input Validation & Security"
+      ]
+    },
+    {
+      "domain": "Security & Auth",
+      "originalPrompt": "Implement JWT authentication with refresh token rotation and CSRF protection in Express",
+      "originalWords": 12,
+      "originalChars": 87,
+      "enhancedPrompt": "Please provide a comprehensive solution for implementing JWT authentication with refresh‑token rotation and CSRF protection in an Express.js application. Your response should include the following components:\n\n1. **Project Overview**\n   - Brief description of the authentication flow (access token, refresh token, rotation strategy, CSRF mitigation).\n   - Recommended libraries (e.g., `jsonwebtoken`, `express`, `cookie-parser`, `csurf`, `dotenv`, `bcrypt`).\n\n2. **Directory Structure**\n   - Suggested folder layout (e.g., `controllers/`, `middleware/`, `routes/`, `services/`, `utils/`, `config/`).\n\n3. **Configuration**\n   - `.env` variables (JWT secret, refresh secret, token lifetimes, cookie settings, CSRF secret).\n   - Example `.env.example` file.\n\n4. **Database Schema (or In‑Memory Store)**\n   - User table/model with fields: `id`, `email`, `passwordHash`, `refreshTokenHash`, `refreshTokenExpiry`, `isRevoked`.\n   - If using an ORM, provide migration or schema definition snippets.\n\n5. **Utility Functions**\n   - `generateAccessToken(user)`: returns a signed JWT with short expiry (e.g., 15 min).\n   - `generateRefreshToken(user)`: returns a signed JWT with longer expiry (e.g., 7 days) and stores a hashed version in the database.\n   - `hashToken(token)`: secure hash (e.g., SHA‑256) for storing refresh tokens.\n\n6. **Middleware**\n   - `authenticateAccessToken`: verifies the access token from the `Authorization` header or cookie.\n   - `csrfProtection`: uses `csurf` or a double‑submit cookie pattern; explain how the CSRF token is sent and verified.\n\n7. **Routes**\n   - `POST /auth/login`: validates credentials, issues access & refresh tokens, sets HttpOnly, Secure cookies, and sends CSRF token.\n   - `POST /auth/refresh`: receives the refresh token (from cookie or header), verifies it, rotates it (generates a new refresh token, deletes the old one), issues a new access token, and returns the new CSRF token.\n   - `POST /auth/logout`: revokes the current refresh token, clears cookies.\n   - Protected example route `GET /api/profile`: requires a valid access token.\n\n8. **Refresh Token Rotation Logic**\n   - Single‑use policy: once a refresh token is used, it is invalidated and a new one is issued.\n   - Store the hashed token and compare using constant‑time comparison.\n   - Handle token reuse detection (e.g., if a revoked token is presented, trigger a security alert or wipe all tokens).\n\n9. **CSRF Protection Details**\n   - Explain the chosen CSRF strategy (double submit cookie or same‑site cookies).\n   - Show how the CSRF token is generated, stored, and validated.\n   - Include example code for setting the CSRF cookie and reading it in the client.\n\n10. **Security Considerations**\n    - Use HttpOnly, Secure, SameSite attributes on cookies.\n    - Store secrets in environment variables, never commit them.\n    - Rate limiting login and refresh endpoints.\n    - Logging and monitoring for suspicious token reuse.\n    - Optional: implement token blacklisting or a revocation list.\n\n11. **Testing Instructions**\n    - Postman or curl examples for login, refresh, and accessing protected routes.\n    - Unit test snippets (e.g., using Jest) for token generation, rotation, and CSRF validation.\n\n12. **Client‑Side Guidance (Optional)**\n    - How to store the access token (in memory or localStorage) and the refresh token (HttpOnly cookie).\n    - How to include the CSRF token in subsequent requests (e.g., as a custom header).\n\n13. **Deployment Checklist**\n    - HTTPS requirement.\n    - Environment variable management.\n    - Production database migrations.\n\nProvide all code snippets in a clear, runnable format, and include comments explaining each step. The final answer should be ready for a developer to copy, paste, and run in a fresh Express project.",
+      "enhancedWords": 520,
+      "enhancedChars": 3780,
+      "expansionRatio": 43.33,
+      "latencyMs": 4537,
+      "detectedConstraints": [
+        "Input Validation & Security",
+        "Architectural Design Patterns"
+      ]
+    },
+    {
+      "domain": "Ambiguous Input",
+      "originalPrompt": "Make my web app load faster",
+      "originalWords": 6,
+      "originalChars": 27,
+      "enhancedPrompt": "I want to make my web application load faster.  \nPlease provide a comprehensive, step‑by‑step plan that includes:\n\n1. **Performance Profiling**  \n   - Recommended tools (e.g., Chrome DevTools, Lighthouse, WebPageTest, New Relic).  \n   - How to set up and interpret key metrics (First Contentful Paint, Largest Contentful Paint, Total Blocking Time, Cumulative Layout Shift).  \n\n2. **Front‑End Optimization**  \n   - Asset minification and compression (CSS, JavaScript, images).  \n   - HTTP/2 or HTTP/3 usage, keep‑alive, and connection reuse.  \n   - Lazy loading of images, videos, and non‑critical scripts.  \n   - Code splitting and tree‑shaking for frameworks like React, Vue, or Angular.  \n   - Use of a CDN and proper cache‑control headers.  \n\n3. **Back‑End and API Improvements**  \n   - Efficient routing and middleware usage.  \n   - Database query optimization (indexes, query caching).  \n   - Pagination and data filtering to reduce payload size.  \n   - Server‑side rendering or static site generation where appropriate.  \n\n4. **Caching Strategies**  \n   - Browser caching policies (ETag, Last‑Modified, Cache‑Control).  \n   - Edge caching via CDN.  \n   - In‑memory caching (Redis, Memcached) for frequently accessed data.  \n\n5. **Infrastructure and Deployment**  \n   - Choosing the right hosting (e.g., Vercel, Netlify, AWS Amplify, Cloudflare Workers).  \n   - Auto‑scaling, load balancing, and health checks.  \n   - Use of a reverse proxy (NGINX, Caddy) for compression and caching.  \n\n6. **Monitoring and Continuous Improvement**  \n   - Setting up real‑time performance dashboards (Grafana, Datadog).  \n   - Automated performance tests in CI/CD pipelines.  \n   - Alerting thresholds for critical metrics.  \n\n7. **Code Snippets and Examples**  \n   - Show concrete examples for minifying assets, setting cache headers, and implementing lazy loading.  \n   - Provide sample configuration for a CDN and reverse proxy.  \n\n8. **Best Practices**  \n   - Regularly review third‑party scripts and libraries.  \n   - Keep dependencies up to date and audit for security/performance issues.  \n   - Use progressive enhancement and graceful degradation.  \n\nInclude a checklist for each category and explain how to measure the impact of each change. If you need more specific details (technology stack, current load times, identified bottlenecks), let me know so I can tailor the recommendations further.",
+      "enhancedWords": 318,
+      "enhancedChars": 2395,
+      "expansionRatio": 53,
+      "latencyMs": 3839,
+      "detectedConstraints": [
+        "Input Validation & Security",
+        "Performance Optimization"
+      ]
+    },
+    {
+      "domain": "Algorithmic / State Machine",
+      "originalPrompt": "Write a TypeScript payment state machine handling pending, authorized, captured, refunded, and failed transitions",
+      "originalWords": 14,
+      "originalChars": 113,
+      "enhancedPrompt": "Create a TypeScript implementation of a payment state machine that manages the following states and transitions:\n\n**States**\n\n1. `Pending` – initial state after a payment request is received.\n2. `Authorized` – payment has been approved by the payment gateway.\n3. `Captured` – funds have been successfully captured.\n4. `Refunded` – payment has been fully refunded.\n5. `Failed` – any error that stops the payment process (e.g., declined, network error).\n\n**Events & Transitions**\n\n| Current State | Event | Next State | Notes |\n|---------------|-------|------------|-------|\n| `Pending` | `authorizeSuccess` | `Authorized` | Payment gateway approved. |\n| `Pending` | `authorizeFailure` | `Failed` | Gateway declined or error. |\n| `Authorized` | `captureSuccess` | `Captured` | Funds captured. |\n| `Authorized` | `captureFailure` | `Failed` | Capture error. |\n| `Captured` | `refundSuccess` | `Refunded` | Full refund processed. |\n| `Captured` | `refundFailure` | `Failed` | Refund error. |\n| Any state | `cancel` | `Failed` | User cancels the payment. |\n\n**Requirements**\n\n1. Use TypeScript with strict typing (`strict: true` in `tsconfig.json`).\n2. Define an enum for states and an enum for events.\n3. Implement the state machine logic using a pure functional approach (no external libraries such as XState).\n4. Provide a `PaymentStateMachine` class that:\n   - Holds the current state.\n   - Exposes a `dispatch(event: PaymentEvent)` method to trigger transitions.\n   - Throws a descriptive error if an event is invalid for the current state.\n5. Include a simple `handleEvent` method that logs state changes and any errors.\n6. Write unit tests (using Jest) covering all valid transitions and ensuring that invalid transitions throw errors.\n7. Document the code with JSDoc comments explaining each part of the implementation.\n\n**Deliverables**\n\n1. `paymentStateMachine.ts` – the TypeScript implementation.\n2. `paymentStateMachine.test.ts` – Jest test suite validating all transitions.\n3. A brief README explaining how to run the tests and a short example of using the `PaymentStateMachine` in a script.",
+      "enhancedWords": 314,
+      "enhancedChars": 2099,
+      "expansionRatio": 22.43,
+      "latencyMs": 3463,
+      "detectedConstraints": [
+        "Strict Type Definitions",
+        "Error Handling & Status Codes"
+      ]
+    }
+  ]
+}

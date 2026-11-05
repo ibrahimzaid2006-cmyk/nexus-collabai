@@ -4,6 +4,7 @@ import { Message } from "@/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { useState } from "react";
 import { ChatImageAttachment } from "@/components/image/ChatImageAttachment";
+import { FileAttachmentCard } from "./FileAttachmentCard";
 import { CodeBlockWithRunner } from "./CodeBlockWithRunner";
 
 function formatMessageTime(dateString: string) {
@@ -12,6 +13,28 @@ function formatMessageTime(dateString: string) {
   const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
   const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return isToday ? `Today, ${time}` : `${date.toLocaleDateString()} ${time}`;
+}
+
+function getModelBadge(aiMetadata?: { model?: string; provider?: string; fallbackFrom?: string; status?: string }) {
+  if (!aiMetadata?.model) {
+    return { name: "AI Assistant", isFallback: false };
+  }
+  const m = aiMetadata.model.toLowerCase();
+  let name = "Gemini 3.6 Flash";
+  if (m === "openai/gpt-oss-20b" || m.includes("gpt-oss")) {
+    name = "GPT OSS 20B";
+  } else if (m.includes("llama")) {
+    name = "Llama 3.3";
+  } else if (m.includes("gemini")) {
+    name = "Gemini 3.6 Flash";
+  } else {
+    name = aiMetadata.model;
+  }
+  return {
+    name,
+    isFallback: Boolean(aiMetadata.fallbackFrom),
+    fallbackFrom: aiMetadata.fallbackFrom,
+  };
 }
 
 export function MessageBubble({
@@ -56,13 +79,22 @@ export function MessageBubble({
           <span className="text-xs font-medium text-ink-200">
             {isUser ? (userName ? userName : "You") : "Nexus CollabAI"}
           </span>
-          {!isUser && (
-            <span className="text-[10px] uppercase tracking-wider text-cyan-300 border border-cyan-500/30 bg-cyan-950/40 px-1.5 py-0.5 rounded font-mono">
-              {message.aiMetadata?.model === "openai/gpt-oss-20b"
-                ? "GPT OSS 20B"
-                : "Gemini 3.6 Flash"}
-            </span>
-          )}
+          {!isUser && (() => {
+            const badge = getModelBadge(message.aiMetadata);
+            return (
+              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-cyan-300 border border-cyan-500/30 bg-cyan-950/40 px-1.5 py-0.5 rounded font-mono">
+                <span>{badge.name}</span>
+                {badge.isFallback && (
+                  <span
+                    className="text-[9px] text-amber-300 font-sans normal-case bg-amber-500/20 border border-amber-500/30 px-1 rounded"
+                    title={`Fell back from ${badge.fallbackFrom}`}
+                  >
+                    Fallback
+                  </span>
+                )}
+              </span>
+            );
+          })()}
           <span className="text-[10px] text-ink-500">
             {formatMessageTime(message.createdAt)}
           </span>
@@ -77,15 +109,26 @@ export function MessageBubble({
           }`}
         >
           {message.attachments?.length > 0 && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {message.attachments.map((a) => (
-                <ChatImageAttachment
-                  key={a.publicId}
-                  url={a.url}
-                  size={a.size}
-                  prompt={message.content.slice(0, 80)}
-                />
-              ))}
+            <div className="mb-3 flex flex-wrap gap-2.5">
+              {message.attachments.map((a, idx) => {
+                const isImg = a.mimeType?.startsWith("image/");
+                if (isImg) {
+                  return (
+                    <ChatImageAttachment
+                      key={a.publicId || idx}
+                      url={a.url}
+                      size={a.size}
+                      prompt={a.name || message.content.slice(0, 80)}
+                    />
+                  );
+                }
+                return (
+                  <FileAttachmentCard
+                    key={a.publicId || idx}
+                    attachment={a}
+                  />
+                );
+              })}
             </div>
           )}
 

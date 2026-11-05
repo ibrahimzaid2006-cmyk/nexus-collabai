@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import {
   GitBranch,
   PanelRightClose,
@@ -13,6 +13,7 @@ import {
   Loader2,
   Users,
   ChevronRight,
+  ChevronLeft,
   Edit2,
   Trash2,
   MoreVertical,
@@ -30,7 +31,6 @@ import {
 import { MessageList } from "@/components/chat/MessageList";
 import { PromptComposer } from "@/components/chat/PromptComposer";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
-import { ModelSelector } from "@/components/chat/ModelSelector";
 import { BranchTree } from "@/components/branches/BranchTree";
 import { CreateBranchDialog } from "@/components/branches/CreateBranchDialog";
 import { ConversationHealthPanel } from "@/components/health/ConversationHealthPanel";
@@ -73,6 +73,7 @@ export function ChatPage() {
   const { workspaceId, chatId, branchId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const { contextPanelOpen, toggleContextPanel, addNotification } = useUIStore();
   const [activeTab, setActiveTab] = useState("tools");
@@ -127,7 +128,23 @@ export function ChatPage() {
     if (searchParams.get("voice") === "true") {
       setStartVoiceTrigger(true);
     }
-  }, [searchParams]);
+
+    const promptFromQuery = searchParams.get("prompt");
+    const promptFromState = (location.state as any)?.prompt;
+    const promptToLoad = promptFromQuery || promptFromState;
+    if (promptToLoad) {
+      setComposerText((prev) => {
+        if (prev && prev.includes(promptToLoad)) return prev;
+        return prev ? `${prev}\n\n${promptToLoad}` : promptToLoad;
+      });
+      if (promptFromQuery) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("prompt");
+        const nextQuery = nextParams.toString();
+        navigate(`${location.pathname}${nextQuery ? `?${nextQuery}` : ""}`, { replace: true });
+      }
+    }
+  }, [searchParams, location.state, location.pathname, navigate]);
 
   const { data: chat } = useChat(chatId);
   const { data: wsData } = useWorkspace(workspaceId);
@@ -144,12 +161,17 @@ export function ChatPage() {
   const { notifyTyping } = useTypingIndicator(chatId);
 
   // Dynamic Real Token Economy & Health Metrics for Individual Personal Chats
-  const totalChars = (messages || []).reduce((acc, m) => acc + (m.content?.length || 0), 0) +
-    (wsContext?.instructions?.length || 0) +
-    (wsContext?.knowledgeBase?.length || 0);
-  const estimatedTokens = Math.max(120, Math.round(totalChars / 4));
-  const maxTokens = 128_000;
-  const tokenPercentage = Number(Math.min(100, Math.max(0.1, (estimatedTokens / maxTokens) * 100)).toFixed(1));
+  const { estimatedTokens, maxTokens, tokenPercentage } = useMemo(() => {
+    const totalChars =
+      (messages || []).reduce((acc, m) => acc + (m.content?.length || 0), 0) +
+      (wsContext?.instructions?.length || 0) +
+      (wsContext?.knowledgeBase?.length || 0);
+    const estimated = Math.max(120, Math.round(totalChars / 4));
+    const isGroq = chat?.model === "openai/gpt-oss-20b";
+    const max = isGroq ? 8_000 : 1_000_000;
+    const percentage = Number(Math.min(100, Math.max(0.1, (estimated / max) * 100)).toFixed(1));
+    return { estimatedTokens: estimated, maxTokens: max, tokenPercentage: percentage };
+  }, [messages, wsContext?.instructions, wsContext?.knowledgeBase, chat?.model]);
 
   // Compute Overall Health Score
   let computedHealthScore = 100;
@@ -304,41 +326,56 @@ export function ChatPage() {
   return (
     <div className="flex flex-1 overflow-hidden">
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Center Conversation Header matching Reference Screenshot */}
-        <header className="flex items-center justify-between border-b border-white/[0.06] bg-[#0c1017]/80 px-4 md:px-6 py-2.5 backdrop-blur-xl shrink-0">
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold text-white tracking-tight truncate max-w-[200px] sm:max-w-xs md:max-w-md">
-                {chat?.title || "Conversation"}
-              </h1>
-              <button
-                onClick={handleRenameChat}
-                className="p-1 text-ink-500 hover:text-cyan-300 rounded hover:bg-white/[0.05] transition-colors"
-                title="Rename conversation"
-              >
-                <Edit2 className="h-3 w-3" />
-              </button>
-            </div>
+        {/* Center Conversation Header */}
+        <header className="relative z-20 flex items-center justify-between border-b border-white/[0.06] bg-[#0c1017]/80 px-4 md:px-6 py-2.5 backdrop-blur-xl shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              to={isCollaborative ? `/workspace/${workspaceId}` : "/dashboard"}
+              className="p-1.5 -ml-1 text-ink-400 hover:text-white rounded-lg hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:ring-1 focus-visible:ring-cyan-400"
+              title={isCollaborative ? "Back to Workspace" : "Back to Dashboard"}
+              aria-label="Back"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-ink-400 mt-0.5">
-              <span>{isCollaborative ? wsData?.workspace?.name || "Team Workspace" : "Personal Chat"}</span>
-              <span className="text-white/20">•</span>
-              <span className="text-cyan-400 flex items-center gap-1 font-mono">
-                <GitBranch className="h-3 w-3 text-cyan-400" />
-                {branchId ? (activeBranch?.name ?? "Branch") : "main"}
-              </span>
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-semibold text-white tracking-tight truncate max-w-[170px] sm:max-w-xs md:max-w-md">
+                  {chat?.title || "Conversation"}
+                </h1>
+                <button
+                  onClick={handleRenameChat}
+                  className="p-1 text-ink-500 hover:text-cyan-300 rounded hover:bg-white/[0.05] transition-colors"
+                  title="Rename conversation"
+                >
+                  <Edit2 className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[11px] text-ink-400 mt-0.5">
+                <span>{isCollaborative ? wsData?.workspace?.name || "Team Workspace" : "Personal Chat"}</span>
+                <span className="text-white/20">•</span>
+                <span className="text-cyan-400 flex items-center gap-1 font-mono">
+                  <GitBranch className="h-3 w-3 text-cyan-400" />
+                  {branchId ? (activeBranch?.name ?? "Branch") : "main"}
+                </span>
+                {branchId && (
+                  <>
+                    <span className="text-white/20">•</span>
+                    <Link
+                      to={`/workspace/${workspaceId}/chat/${chatId}`}
+                      className="text-cyan-400 hover:text-cyan-300 hover:underline transition-colors"
+                      title="Return to main conversation thread"
+                    >
+                      Return to main
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Model Selector Pill */}
-            {chat && (
-              <ModelSelector
-                value={selectedModel}
-                onChange={(model) => updateChat.mutate({ chatId, model })}
-              />
-            )}
-
             {/* Quick Branch Button */}
             <button
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-ink-200 hover:text-white hover:bg-white/[0.06] transition-colors"
@@ -353,8 +390,10 @@ export function ChatPage() {
             <Dropdown
               trigger={
                 <button
-                  className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  type="button"
+                  className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors focus-visible:ring-1 focus-visible:ring-cyan-400"
                   title="More actions"
+                  aria-label="More actions"
                 >
                   <MoreVertical className="h-4 w-4" />
                 </button>
@@ -415,7 +454,7 @@ export function ChatPage() {
       </div>
 
       {contextPanelOpen && (
-        <aside className="w-80 shrink-0 flex flex-col overflow-hidden border-l border-white/[0.06] bg-[#0c1017]/95 backdrop-blur-xl h-full">
+        <aside className="w-80 shrink-0 flex flex-col overflow-hidden border-l border-white/[0.06] bg-[#0c1017]/95 backdrop-blur-xl h-full animate-slide-left">
           <Tabs
             className="px-2 border-b border-white/[0.06]"
             active={activeTab}
@@ -429,7 +468,7 @@ export function ChatPage() {
 
           {/* Context Tab: Conversation Health & Token Economy */}
           {activeTab === "context" && (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4 animate-fade-in">
               {/* Conversation Health & Token Economy Card */}
               <div className="p-3.5 rounded-2xl border border-white/[0.08] bg-[#090d15]/90 space-y-3.5 shadow-xl">
                 <div className="flex items-center justify-between">
@@ -608,7 +647,7 @@ export function ChatPage() {
 
           {/* Tab 2: Branches */}
           {activeTab === "branches" && (
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 animate-fade-in">
               <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
                   <GitBranch className="h-4 w-4 text-cyan-400" />
@@ -631,7 +670,7 @@ export function ChatPage() {
 
           {/* Tools Tab: Useful Tools 2x2 Grid, Prompt Refiner, Quick Actions, Context Tags */}
           {activeTab === "tools" && (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4 animate-fade-in">
               {/* Chat Context Tags Cloud matching Reference 1 & 5 */}
               <div className="space-y-2">
                 <span className="text-[11px] font-semibold text-white px-1 block">
@@ -948,7 +987,13 @@ export function ChatPage() {
                   type="button"
                   className="btn-primary text-xs"
                   onClick={() => {
-                    setComposerText((prev) => (prev ? prev + "\n\n" + webSearchResult : webSearchResult));
+                    if (!webSearchResult) return;
+                    const sourcesText =
+                      webSearchSources && webSearchSources.length > 0
+                        ? `\n\nSources: ${webSearchSources.map((s) => `[${s}]`).join(" ")}`
+                        : "";
+                    const textToInsert = `${webSearchResult}${sourcesText}`;
+                    setComposerText((prev) => (prev ? prev + "\n\n" + textToInsert : textToInsert));
                     setShowWebSearchModal(false);
                     addNotification("Web search findings added to prompt composer", "success");
                   }}

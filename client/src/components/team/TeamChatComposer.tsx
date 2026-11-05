@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ImagePlus, Send, Sparkles, X, Mic, MicOff, Bot } from "lucide-react";
-import { useImageUpload } from "@/hooks/useUpload";
+import { ImagePlus, Paperclip, Send, Sparkles, X, Mic, MicOff, Bot } from "lucide-react";
+import { useMultipleFilesUpload, useFileUpload } from "@/hooks/useUpload";
 import { MessageAttachment } from "@/types";
 import { Spinner } from "@/components/ui/Spinner";
 import { useUIStore } from "@/store/uiStore";
+import { FileAttachmentCard } from "../chat/FileAttachmentCard";
 
 function combineText(base: string, speech: string): string {
   if (!base || !base.trim()) return speech;
@@ -38,8 +39,11 @@ export function TeamChatComposer({
   const isListeningRef = useRef(false);
   const baseTextRef = useRef("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const upload = useImageUpload();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileUpload = useFileUpload();
+  const multiUpload = useMultipleFilesUpload();
 
   const stopListening = (abort = false) => {
     isStartingRef.current = false;
@@ -156,6 +160,19 @@ export function TeamChatComposer({
     };
   }, []);
 
+  // Protect in-flight sending operation from accidental tab closure
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (sending) {
+        e.preventDefault();
+        e.returnValue = "A message is currently sending. Are you sure you want to leave?";
+        return e.returnValue;
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [sending]);
+
   const handleInsertNexus = () => {
     let nextText = text;
     if (!text.includes("@Nexus")) {
@@ -196,25 +213,46 @@ export function TeamChatComposer({
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFilesUpload = async (fileList: FileList | File[] | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const filesArray = Array.from(fileList);
+
+    const MAX_SIZE = 25 * 1024 * 1024;
+    const oversized = filesArray.find((f) => f.size > MAX_SIZE);
+    if (oversized) {
+      addNotification(`File "${oversized.name}" exceeds the 25MB upload limit.`, "error");
+      return;
+    }
+
+    setIsUploading(true);
     try {
-      const res = await upload.mutateAsync(file);
-      setAttachments((prev) => [
-        ...prev,
-        {
-          url: res.url,
-          publicId: res.publicId,
-          mimeType: res.mimeType,
-          size: res.size,
-        },
-      ]);
-    } catch (err) {
+      if (filesArray.length === 1) {
+        const file = filesArray[0];
+        const res = await fileUpload.mutateAsync(file);
+        setAttachments((prev) => [
+          ...prev,
+          {
+            name: res.name || file.name,
+            url: res.url,
+            publicId: res.publicId,
+            mimeType: res.mimeType,
+            size: res.size,
+            extractedText: res.extractedText,
+            status: res.status,
+          },
+        ]);
+      } else {
+        const uploaded = await multiUpload.mutateAsync(filesArray);
+        setAttachments((prev) => [...prev, ...uploaded]);
+      }
+    } catch (err: any) {
       console.error("Upload failed", err);
-      addNotification("Failed to upload image. Please try again.", "error");
+      const msg = err?.response?.data?.message || err?.message || "Failed to upload file(s)";
+      addNotification(msg, "error");
     } finally {
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      setIsUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      if (docInputRef.current) docInputRef.current.value = "";
     }
   };
 
@@ -229,22 +267,43 @@ export function TeamChatComposer({
       <div className="mx-auto max-w-4xl">
         {/* Attachment Previews */}
         {attachments.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-2">
-            {attachments.map((att, i) => (
-              <div
-                key={att.publicId}
-                className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-[#0c1017] group"
-              >
-                <img src={att.url} alt="attachment" className="h-16 w-16 object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removeAttachment(i)}
-                  className="absolute right-1 top-1 rounded-full bg-black/80 p-0.5 text-ink-300 hover:text-white"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
+          <div className="mb-2 flex flex-wrap gap-2 items-center">
+            {attachments.map((att, i) => {
+              const isImg = att.mimeType?.startsWith("image/");
+              if (isImg) {
+                return (
+                  <div
+                    key={att.publicId || i}
+                    className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0c1017] group"
+                  >
+                    <img src={att.url} alt={att.name || "attachment"} className="h-14 w-14 object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(i)}
+                      className="absolute right-1 top-1 rounded-full bg-black/80 p-0.5 text-ink-300 hover:text-white"
+                      title="Remove attachment"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <FileAttachmentCard
+                  key={att.publicId || i}
+                  attachment={att}
+                  compact
+                  onRemove={() => removeAttachment(i)}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {isUploading && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-300">
+            <Spinner className="h-3.5 w-3.5 text-cyan-400" />
+            <span>Processing and extracting document contents...</span>
           </div>
         )}
 
@@ -304,20 +363,39 @@ export function TeamChatComposer({
           <div className="flex items-center justify-between px-3 pb-2.5 pt-1">
             <div className="flex items-center gap-1">
               <input
-                ref={fileInputRef}
+                ref={imageInputRef}
                 type="file"
                 accept="image/*"
-                onChange={handleFileChange}
+                multiple
+                onChange={(e) => handleFilesUpload(e.target.files)}
+                className="hidden"
+              />
+              <input
+                ref={docInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md,.xlsx,.xls,.csv,.pptx,.ppt,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.html,.css,.json,.xml,.sql"
+                multiple
+                onChange={(e) => handleFilesUpload(e.target.files)}
                 className="hidden"
               />
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={upload.isPending || disabled}
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isUploading || sending || disabled}
                 className="p-1.5 rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04] transition-colors"
-                title="Attach an image"
+                title="Attach image(s)"
               >
-                {upload.isPending ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+                {isUploading ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => docInputRef.current?.click()}
+                disabled={isUploading || sending || disabled}
+                className="p-1.5 rounded-lg text-ink-400 hover:text-cyan-300 hover:bg-white/[0.04] transition-colors"
+                title="Attach document(s) or file(s) (PDF, Word, Excel, PPTX, Code, Text)"
+              >
+                <Paperclip className="h-4 w-4" />
               </button>
 
               <button
@@ -338,11 +416,11 @@ export function TeamChatComposer({
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                disabled={(!text.trim() && attachments.length === 0) || sending || disabled}
+                disabled={(!text.trim() && attachments.length === 0) || isUploading || sending || disabled}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 text-white shadow-[0_0_12px_rgba(99,102,241,0.5)] transition-all disabled:opacity-40 cursor-pointer"
                 title="Send message"
               >
-                {sending ? (
+                {sending || isUploading ? (
                   <Spinner className="h-3.5 w-3.5" />
                 ) : (
                   <Send className="h-3.5 w-3.5" />

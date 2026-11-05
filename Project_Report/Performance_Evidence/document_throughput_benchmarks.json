@@ -1,0 +1,794 @@
+{
+  "benchmark": "Document Extraction Engine Throughput & Guardrails",
+  "timestamp": "2026-11-01T20:04:37.958Z",
+  "parserEngines": {
+    "PDF": "pdf-parse (v2.4.5)",
+    "DOCX": "mammoth (v1.13.0)",
+    "XLSX": "xlsx (v0.18.5)"
+  },
+  "safetyGuardrailCeiling": 60000,
+  "tierAggregations": [
+    {
+      "format": "PDF",
+      "tier": "small",
+      "sizeKB": 2.5,
+      "durationStats": {
+        "count": 5,
+        "mean": 71.64,
+        "median": 15.47,
+        "min": 12.56,
+        "max": 294.83,
+        "stdDev": 124.81
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 133.09,
+        "median": 161.6,
+        "min": 8.48,
+        "max": 199.1,
+        "stdDev": 76.06
+      },
+      "extractedCharCount": 156,
+      "truncated": false
+    },
+    {
+      "format": "PDF",
+      "tier": "medium",
+      "sizeKB": 20,
+      "durationStats": {
+        "count": 5,
+        "mean": 31.68,
+        "median": 26.56,
+        "min": 18.81,
+        "max": 50.7,
+        "stdDev": 12.73
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 711.82,
+        "median": 753.13,
+        "min": 394.48,
+        "max": 1063.47,
+        "stdDev": 261.09
+      },
+      "extractedCharCount": 157,
+      "truncated": false
+    },
+    {
+      "format": "PDF",
+      "tier": "large",
+      "sizeKB": 58.86,
+      "durationStats": {
+        "count": 5,
+        "mean": 51.32,
+        "median": 50.82,
+        "min": 34.55,
+        "max": 72.05,
+        "stdDev": 13.57
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 1212.34,
+        "median": 1158.25,
+        "min": 816.96,
+        "max": 1703.78,
+        "stdDev": 321.19
+      },
+      "extractedCharCount": 156,
+      "truncated": false
+    },
+    {
+      "format": "DOCX",
+      "tier": "small",
+      "sizeKB": 12.47,
+      "durationStats": {
+        "count": 5,
+        "mean": 104.47,
+        "median": 90.68,
+        "min": 19.92,
+        "max": 287.65,
+        "stdDev": 107.78
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 269.4,
+        "median": 137.52,
+        "min": 43.35,
+        "max": 625.99,
+        "stdDev": 241.33
+      },
+      "extractedCharCount": 58,
+      "truncated": false
+    },
+    {
+      "format": "DOCX",
+      "tier": "medium",
+      "sizeKB": 48.54,
+      "durationStats": {
+        "count": 5,
+        "mean": 11.82,
+        "median": 11.56,
+        "min": 7.78,
+        "max": 18.62,
+        "stdDev": 4.16
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 4471.27,
+        "median": 4200.12,
+        "min": 2606.55,
+        "max": 6237.15,
+        "stdDev": 1359.34
+      },
+      "extractedCharCount": 59,
+      "truncated": false
+    },
+    {
+      "format": "DOCX",
+      "tier": "large",
+      "sizeKB": 109.56,
+      "durationStats": {
+        "count": 5,
+        "mean": 10.58,
+        "median": 11.02,
+        "min": 7.11,
+        "max": 13.98,
+        "stdDev": 2.6
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 10917.67,
+        "median": 9942.37,
+        "min": 7839.6,
+        "max": 15400.4,
+        "stdDev": 2916.32
+      },
+      "extractedCharCount": 58,
+      "truncated": false
+    },
+    {
+      "format": "XLSX",
+      "tier": "small",
+      "sizeKB": 22.96,
+      "durationStats": {
+        "count": 5,
+        "mean": 15.76,
+        "median": 12.3,
+        "min": 4.74,
+        "max": 37.25,
+        "stdDev": 12.45
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 2215.64,
+        "median": 1866.92,
+        "min": 616.4,
+        "max": 4847.05,
+        "stdDev": 1568.24
+      },
+      "extractedCharCount": 2560,
+      "truncated": false
+    },
+    {
+      "format": "XLSX",
+      "tier": "medium",
+      "sizeKB": 91.38,
+      "durationStats": {
+        "count": 5,
+        "mean": 61.05,
+        "median": 63.24,
+        "min": 37.97,
+        "max": 81.89,
+        "stdDev": 18.45
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 1625.07,
+        "median": 1444.91,
+        "min": 1115.9,
+        "max": 2406.69,
+        "stdDev": 540.28
+      },
+      "extractedCharCount": 24961,
+      "truncated": false
+    },
+    {
+      "format": "XLSX",
+      "tier": "large",
+      "sizeKB": 398.89,
+      "durationStats": {
+        "count": 5,
+        "mean": 150.76,
+        "median": 149.04,
+        "min": 127.93,
+        "max": 168.45,
+        "stdDev": 15.77
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 2670.16,
+        "median": 2676.41,
+        "min": 2367.94,
+        "max": 3118.06,
+        "stdDev": 292.23
+      },
+      "extractedCharCount": 60124,
+      "truncated": false
+    },
+    {
+      "format": "TXT_LIMIT",
+      "tier": "limit_clamp",
+      "sizeKB": 97.66,
+      "durationStats": {
+        "count": 5,
+        "mean": 0.91,
+        "median": 0.64,
+        "min": 0.16,
+        "max": 2.79,
+        "stdDev": 1.08
+      },
+      "throughputStats": {
+        "count": 5,
+        "mean": 285410.47,
+        "median": 153674.27,
+        "min": 35055.1,
+        "max": 609993.75,
+        "stdDev": 254487.5
+      },
+      "extractedCharCount": 60156,
+      "truncated": false
+    }
+  ],
+  "rawTrials": [
+    {
+      "format": "PDF",
+      "sizeTier": "small",
+      "sizeBytes": 2564,
+      "sizeKB": 2.5,
+      "extractedChars": 156,
+      "durationMs": 294.83,
+      "throughputKBps": 8.48,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "small",
+      "sizeBytes": 2564,
+      "sizeKB": 2.5,
+      "extractedChars": 156,
+      "durationMs": 21.44,
+      "throughputKBps": 116.59,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "small",
+      "sizeBytes": 2564,
+      "sizeKB": 2.5,
+      "extractedChars": 156,
+      "durationMs": 15.47,
+      "throughputKBps": 161.6,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "small",
+      "sizeBytes": 2564,
+      "sizeKB": 2.5,
+      "extractedChars": 156,
+      "durationMs": 13.91,
+      "throughputKBps": 179.67,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "small",
+      "sizeBytes": 2564,
+      "sizeKB": 2.5,
+      "extractedChars": 156,
+      "durationMs": 12.56,
+      "throughputKBps": 199.1,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "medium",
+      "sizeBytes": 20475,
+      "sizeKB": 20,
+      "extractedChars": 157,
+      "durationMs": 50.7,
+      "throughputKBps": 394.48,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "medium",
+      "sizeBytes": 20475,
+      "sizeKB": 20,
+      "extractedChars": 157,
+      "durationMs": 24.33,
+      "throughputKBps": 821.88,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "medium",
+      "sizeBytes": 20475,
+      "sizeKB": 20,
+      "extractedChars": 157,
+      "durationMs": 26.56,
+      "throughputKBps": 753.13,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "medium",
+      "sizeBytes": 20475,
+      "sizeKB": 20,
+      "extractedChars": 157,
+      "durationMs": 38.01,
+      "throughputKBps": 526.13,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "medium",
+      "sizeBytes": 20475,
+      "sizeKB": 20,
+      "extractedChars": 157,
+      "durationMs": 18.81,
+      "throughputKBps": 1063.47,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "large",
+      "sizeBytes": 60275,
+      "sizeKB": 58.86,
+      "extractedChars": 156,
+      "durationMs": 50.82,
+      "throughputKBps": 1158.25,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "large",
+      "sizeBytes": 60275,
+      "sizeKB": 58.86,
+      "extractedChars": 156,
+      "durationMs": 52.69,
+      "throughputKBps": 1117.14,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "large",
+      "sizeBytes": 60275,
+      "sizeKB": 58.86,
+      "extractedChars": 156,
+      "durationMs": 46.51,
+      "throughputKBps": 1265.58,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "large",
+      "sizeBytes": 60275,
+      "sizeKB": 58.86,
+      "extractedChars": 156,
+      "durationMs": 72.05,
+      "throughputKBps": 816.96,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "PDF",
+      "sizeTier": "large",
+      "sizeBytes": 60275,
+      "sizeKB": 58.86,
+      "extractedChars": 156,
+      "durationMs": 34.55,
+      "throughputKBps": 1703.78,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "small",
+      "sizeBytes": 12773,
+      "sizeKB": 12.47,
+      "extractedChars": 58,
+      "durationMs": 287.65,
+      "throughputKBps": 43.35,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "small",
+      "sizeBytes": 12773,
+      "sizeKB": 12.47,
+      "extractedChars": 58,
+      "durationMs": 93.42,
+      "throughputKBps": 133.48,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "small",
+      "sizeBytes": 12773,
+      "sizeKB": 12.47,
+      "extractedChars": 58,
+      "durationMs": 90.68,
+      "throughputKBps": 137.52,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "small",
+      "sizeBytes": 12773,
+      "sizeKB": 12.47,
+      "extractedChars": 58,
+      "durationMs": 19.92,
+      "throughputKBps": 625.99,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "small",
+      "sizeBytes": 12773,
+      "sizeKB": 12.47,
+      "extractedChars": 58,
+      "durationMs": 30.66,
+      "throughputKBps": 406.66,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "medium",
+      "sizeBytes": 49709,
+      "sizeKB": 48.54,
+      "extractedChars": 59,
+      "durationMs": 18.62,
+      "throughputKBps": 2606.55,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "medium",
+      "sizeBytes": 49709,
+      "sizeKB": 48.54,
+      "extractedChars": 59,
+      "durationMs": 11.56,
+      "throughputKBps": 4200.12,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "medium",
+      "sizeBytes": 49709,
+      "sizeKB": 48.54,
+      "extractedChars": 59,
+      "durationMs": 11.88,
+      "throughputKBps": 4084.55,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "medium",
+      "sizeBytes": 49709,
+      "sizeKB": 48.54,
+      "extractedChars": 59,
+      "durationMs": 7.78,
+      "throughputKBps": 6237.15,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "medium",
+      "sizeBytes": 49709,
+      "sizeKB": 48.54,
+      "extractedChars": 59,
+      "durationMs": 9.28,
+      "throughputKBps": 5227.96,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "large",
+      "sizeBytes": 112191,
+      "sizeKB": 109.56,
+      "extractedChars": 58,
+      "durationMs": 9.12,
+      "throughputKBps": 12008.15,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "large",
+      "sizeBytes": 112191,
+      "sizeKB": 109.56,
+      "extractedChars": 58,
+      "durationMs": 11.02,
+      "throughputKBps": 9942.37,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "large",
+      "sizeBytes": 112191,
+      "sizeKB": 109.56,
+      "extractedChars": 58,
+      "durationMs": 7.11,
+      "throughputKBps": 15400.4,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "large",
+      "sizeBytes": 112191,
+      "sizeKB": 109.56,
+      "extractedChars": 58,
+      "durationMs": 13.98,
+      "throughputKBps": 7839.6,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "DOCX",
+      "sizeTier": "large",
+      "sizeBytes": 112191,
+      "sizeKB": 109.56,
+      "extractedChars": 58,
+      "durationMs": 11.66,
+      "throughputKBps": 9397.84,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "small",
+      "sizeBytes": 23507,
+      "sizeKB": 22.96,
+      "extractedChars": 2560,
+      "durationMs": 37.25,
+      "throughputKBps": 616.4,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "small",
+      "sizeBytes": 23507,
+      "sizeKB": 22.96,
+      "extractedChars": 2560,
+      "durationMs": 12.15,
+      "throughputKBps": 1889.63,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "small",
+      "sizeBytes": 23507,
+      "sizeKB": 22.96,
+      "extractedChars": 2560,
+      "durationMs": 4.74,
+      "throughputKBps": 4847.05,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "small",
+      "sizeBytes": 23507,
+      "sizeKB": 22.96,
+      "extractedChars": 2560,
+      "durationMs": 12.36,
+      "throughputKBps": 1858.22,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "small",
+      "sizeBytes": 23507,
+      "sizeKB": 22.96,
+      "extractedChars": 2560,
+      "durationMs": 12.3,
+      "throughputKBps": 1866.92,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "medium",
+      "sizeBytes": 93568,
+      "sizeKB": 91.38,
+      "extractedChars": 24961,
+      "durationMs": 75.03,
+      "throughputKBps": 1217.9,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "medium",
+      "sizeBytes": 93568,
+      "sizeKB": 91.38,
+      "extractedChars": 24961,
+      "durationMs": 63.24,
+      "throughputKBps": 1444.91,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "medium",
+      "sizeBytes": 93568,
+      "sizeKB": 91.38,
+      "extractedChars": 24961,
+      "durationMs": 81.89,
+      "throughputKBps": 1115.9,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "medium",
+      "sizeBytes": 93568,
+      "sizeKB": 91.38,
+      "extractedChars": 24961,
+      "durationMs": 47.1,
+      "throughputKBps": 1939.97,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "medium",
+      "sizeBytes": 93568,
+      "sizeKB": 91.38,
+      "extractedChars": 24961,
+      "durationMs": 37.97,
+      "throughputKBps": 2406.69,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "large",
+      "sizeBytes": 408460,
+      "sizeKB": 398.89,
+      "extractedChars": 60124,
+      "durationMs": 162.4,
+      "throughputKBps": 2456.25,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "large",
+      "sizeBytes": 408460,
+      "sizeKB": 398.89,
+      "extractedChars": 60124,
+      "durationMs": 168.45,
+      "throughputKBps": 2367.94,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "large",
+      "sizeBytes": 408460,
+      "sizeKB": 398.89,
+      "extractedChars": 60124,
+      "durationMs": 146,
+      "throughputKBps": 2732.12,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "large",
+      "sizeBytes": 408460,
+      "sizeKB": 398.89,
+      "extractedChars": 60124,
+      "durationMs": 127.93,
+      "throughputKBps": 3118.06,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "XLSX",
+      "sizeTier": "large",
+      "sizeBytes": 408460,
+      "sizeKB": 398.89,
+      "extractedChars": 60124,
+      "durationMs": 149.04,
+      "throughputKBps": 2676.41,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "TXT_LIMIT",
+      "sizeTier": "limit_clamp",
+      "sizeBytes": 100000,
+      "sizeKB": 97.66,
+      "extractedChars": 60156,
+      "durationMs": 0.79,
+      "throughputKBps": 124407.64,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "TXT_LIMIT",
+      "sizeTier": "limit_clamp",
+      "sizeBytes": 100000,
+      "sizeKB": 97.66,
+      "extractedChars": 60156,
+      "durationMs": 0.64,
+      "throughputKBps": 153674.27,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "TXT_LIMIT",
+      "sizeTier": "limit_clamp",
+      "sizeBytes": 100000,
+      "sizeKB": 97.66,
+      "extractedChars": 60156,
+      "durationMs": 2.79,
+      "throughputKBps": 35055.1,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "TXT_LIMIT",
+      "sizeTier": "limit_clamp",
+      "sizeBytes": 100000,
+      "sizeKB": 97.66,
+      "extractedChars": 60156,
+      "durationMs": 0.19,
+      "throughputKBps": 503921.57,
+      "truncated": false,
+      "status": "processed"
+    },
+    {
+      "format": "TXT_LIMIT",
+      "sizeTier": "limit_clamp",
+      "sizeBytes": 100000,
+      "sizeKB": 97.66,
+      "extractedChars": 60156,
+      "durationMs": 0.16,
+      "throughputKBps": 609993.75,
+      "truncated": false,
+      "status": "processed"
+    }
+  ]
+}

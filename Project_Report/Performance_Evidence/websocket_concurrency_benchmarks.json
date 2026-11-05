@@ -1,0 +1,87 @@
+{
+  "benchmark": "WebSocket Concurrency, Event Broadcast Latency & Room Isolation",
+  "timestamp": "2026-11-01T20:06:28.495Z",
+  "transport": "WebSocket (Engine.IO v4)",
+  "tierResults": [
+    {
+      "clientCount": 2,
+      "connectionEstablishmentMs": 104,
+      "eventsEmitted": 15,
+      "totalDeliveriesReceived": 15,
+      "deliverySuccessRatePercent": 100,
+      "latencyStats": {
+        "count": 15,
+        "mean": 34.47,
+        "median": 14,
+        "min": 1,
+        "max": 189,
+        "stdDev": 49.05
+      },
+      "roomIsolationVerified": true
+    },
+    {
+      "clientCount": 5,
+      "connectionEstablishmentMs": 47,
+      "eventsEmitted": 15,
+      "totalDeliveriesReceived": 60,
+      "deliverySuccessRatePercent": 100,
+      "latencyStats": {
+        "count": 60,
+        "mean": 15.75,
+        "median": 6,
+        "min": 0,
+        "max": 73,
+        "stdDev": 21.12
+      },
+      "roomIsolationVerified": true
+    },
+    {
+      "clientCount": 10,
+      "connectionEstablishmentMs": 62,
+      "eventsEmitted": 15,
+      "totalDeliveriesReceived": 135,
+      "deliverySuccessRatePercent": 100,
+      "latencyStats": {
+        "count": 135,
+        "mean": 15.07,
+        "median": 6,
+        "min": 1,
+        "max": 75,
+        "stdDev": 20.04
+      },
+      "roomIsolationVerified": true
+    },
+    {
+      "clientCount": 25,
+      "connectionEstablishmentMs": 128,
+      "eventsEmitted": 15,
+      "totalDeliveriesReceived": 360,
+      "deliverySuccessRatePercent": 100,
+      "latencyStats": {
+        "count": 360,
+        "mean": 17.19,
+        "median": 7,
+        "min": 1,
+        "max": 71,
+        "stdDev": 20.25
+      },
+      "roomIsolationVerified": true
+    },
+    {
+      "clientCount": 50,
+      "connectionEstablishmentMs": 179,
+      "eventsEmitted": 15,
+      "totalDeliveriesReceived": 735,
+      "deliverySuccessRatePercent": 100,
+      "latencyStats": {
+        "count": 735,
+        "mean": 19.84,
+        "median": 10,
+        "min": 1,
+        "max": 62,
+        "stdDev": 18.59
+      },
+      "roomIsolationVerified": true
+    }
+  ]
+}

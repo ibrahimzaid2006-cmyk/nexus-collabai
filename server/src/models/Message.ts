@@ -1,4 +1,5 @@
 import { Schema, model, Types, Document } from "mongoose";
+import { IDocumentChunk } from "../modules/ai/context/documentRetrieval";
 
 export type MessageRole = "user" | "assistant" | "system";
 
@@ -7,6 +8,10 @@ export interface IMessageAttachment {
   publicId: string;
   mimeType: string;
   size: number;
+  name?: string;
+  extractedText?: string;
+  chunks?: IDocumentChunk[];
+  status?: string;
 }
 
 export interface IAIMetadata {
@@ -14,6 +19,8 @@ export interface IAIMetadata {
   model?: string;
   tokensUsed?: number;
   latency?: number;
+  fallbackFrom?: string;
+  status?: string;
 }
 
 export interface IMessage extends Document {
@@ -41,6 +48,19 @@ const messageSchema = new Schema<IMessage>({
       publicId: String,
       mimeType: String,
       size: Number,
+      name: String,
+      extractedText: String,
+      chunks: [
+        {
+          chunkIndex: Number,
+          heading: String,
+          pageOrSlide: Number,
+          sheetName: String,
+          text: String,
+          tokenCount: Number,
+        },
+      ],
+      status: String,
     },
   ],
   aiMetadata: {
@@ -48,6 +68,8 @@ const messageSchema = new Schema<IMessage>({
     model: String,
     tokensUsed: Number,
     latency: Number,
+    fallbackFrom: String,
+    status: String,
   },
   createdAt: { type: Date, default: () => new Date() },
 });

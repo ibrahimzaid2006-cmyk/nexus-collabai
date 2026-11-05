@@ -162,7 +162,7 @@ export function ImageViewerModal({
       aria-modal="true"
     >
       <div
-        className="relative flex flex-col max-h-[92vh] w-full max-w-5xl rounded-2xl border border-white/[0.08] bg-[#0c1017] shadow-2xl overflow-hidden"
+        className="relative flex flex-col max-h-[92vh] w-full max-w-5xl rounded-2xl border border-white/[0.08] bg-[#0c1017] shadow-2xl overflow-hidden animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}

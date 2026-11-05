@@ -51,10 +51,13 @@ export interface Chat {
 export type MessageRole = "user" | "assistant" | "system";
 
 export interface MessageAttachment {
+  name?: string;
   url: string;
-  publicId: string;
+  publicId?: string;
   mimeType: string;
   size: number;
+  extractedText?: string;
+  status?: "processed" | "scanned_or_empty" | "error";
 }
 
 export interface AIMetadata {
@@ -62,6 +65,8 @@ export interface AIMetadata {
   model?: string;
   tokensUsed?: number;
   latency?: number;
+  fallbackFrom?: string;
+  status?: string;
 }
 
 export interface Message {

@@ -227,7 +227,7 @@ export function InviteMemberModal({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 animate-scale-in">
           <p className="text-sm text-ink-300">Share this link to let people join your workspace.</p>
           <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#090d14] p-2">
             <span className="flex-1 truncate text-xs text-ink-300">{inviteUrl}</span>

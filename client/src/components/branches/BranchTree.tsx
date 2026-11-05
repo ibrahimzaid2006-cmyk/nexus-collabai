@@ -60,10 +60,10 @@ export function BranchTree({
         {/* Main Branch Node */}
         <Link
           to={basePath}
-          className={`group flex items-center justify-between px-3 py-2 rounded-lg transition-all border ${
+          className={`group flex items-center justify-between px-3 py-2 rounded-lg transition-all duration-200 border outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
             isMainActive
-              ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50"
-              : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white"
+              ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50 font-medium"
+              : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white hover:-translate-y-0.5"
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -153,10 +153,10 @@ function BranchNodeCard({
       
       <Link
         to={`${basePath}/branch/${node.branch._id}`}
-        className={`panel flex items-center justify-between p-3 rounded-lg transition-all border ${
+        className={`panel flex items-center justify-between p-3 rounded-lg transition-all duration-200 border outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
           active 
-            ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50" 
-            : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white"
+            ? "border-cyan-400 bg-cyan-950/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400/50 font-medium" 
+            : "border-white/[0.08] bg-[#0c1017] text-ink-300 hover:border-cyan-500/40 hover:text-white hover:-translate-y-0.5"
         }`}
       >
         <div className="flex items-center gap-3 overflow-hidden">

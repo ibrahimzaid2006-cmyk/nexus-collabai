@@ -17,10 +17,13 @@ export const createTeamMessageSchema = z.object({
     attachments: z
       .array(
         z.object({
-          url: z.string().url(),
-          publicId: z.string(),
+          name: z.string().optional(),
+          url: z.string().min(1),
+          publicId: z.string().optional(),
           mimeType: z.string(),
           size: z.number(),
+          extractedText: z.string().optional(),
+          status: z.enum(["processed", "scanned_or_empty", "error"]).optional(),
         })
       )
       .optional(),
@@ -44,10 +47,13 @@ export const sendMessage = asyncHandler(async (req: Request, res: Response) => {
   const { content, attachments, askAi } = req.body as {
     content: string;
     attachments?: Array<{
+      name?: string;
       url: string;
-      publicId: string;
+      publicId?: string;
       mimeType: string;
       size: number;
+      extractedText?: string;
+      status?: "processed" | "scanned_or_empty" | "error";
     }>;
     askAi?: boolean;
   };

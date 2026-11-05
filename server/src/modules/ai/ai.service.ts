@@ -1,98 +1,15 @@
 import { Types } from "mongoose";
-import { AIGeneration, Branch, Message, Chat, Workspace, WorkspaceContext } from "../../models";
+import { AIGeneration } from "../../models";
 import { getProvider } from "./providers/ProviderFactory";
-import { ChatMessage } from "./providers/AIProvider";
+import { AIResponse } from "./providers/AIProvider";
 import { env } from "../../config/env";
 import { logger } from "../../config/logger";
+import { buildIntelligentContext } from "./context/conversationContext";
+import { isGroqModel, getModelLimits } from "./context/tokenBudget";
+import { ApiError } from "../../utils/ApiError";
+import { IDocumentChunk } from "./context/documentRetrieval";
 
-const SYSTEM_INSTRUCTIONS =
-  "You are the AI assistant inside Nexus CollabAI, a collaborative chat platform. " +
-  "Be concise, accurate, and format code in fenced code blocks.";
-
-const MAX_HISTORY_MESSAGES = 30;
-
-/**
- * Builds the conversation context sent to the AI provider:
- * system instructions + branch ancestry (if any) + recent history +
- * the current message. This intentionally caps history length instead
- * of sending the whole chat, per the README's context-builder guidance.
- */
-async function buildContext(
-  chatId: string,
-  branchId: string | null,
-  excludeMessageId?: Types.ObjectId | string
-): Promise<ChatMessage[]> {
-  const chatDoc = await Chat.findById(chatId);
-  let systemPrompt = SYSTEM_INSTRUCTIONS;
-
-  if (chatDoc) {
-    const workspace = await Workspace.findById(chatDoc.workspaceId);
-    if (workspace?.type === "collaborative") {
-      const ctx = await WorkspaceContext.findOne({ workspaceId: chatDoc.workspaceId });
-      if (ctx?.instructions) {
-        systemPrompt += "\n\nWorkspace Instructions: " + ctx.instructions;
-      }
-      if (ctx?.knowledgeBase) {
-        systemPrompt += "\n\nWorkspace Knowledge Base:\n" + ctx.knowledgeBase;
-      }
-    }
-  }
-
-  const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
-
-  // Walk the branch chain (if we're inside one) so the branch inherits
-  // everything up to its fork point, without duplicating the main chat.
-  const branchChain: string[] = [];
-  let rootForkMessageId: any = null;
-  if (branchId) {
-    let current = await Branch.findById(branchId);
-    while (current) {
-      branchChain.unshift(String(current._id));
-      if (!current.parentBranchId) {
-        rootForkMessageId = current.forkMessageId;
-      }
-      current = current.parentBranchId ? await Branch.findById(current.parentBranchId) : null;
-    }
-  }
-
-  const mainFilter: Record<string, unknown> = { chatId, branchId: null };
-  if (excludeMessageId) {
-    mainFilter._id = { $ne: excludeMessageId };
-  }
-  if (rootForkMessageId) {
-    const rootForkMsg = await Message.findById(rootForkMessageId);
-    if (rootForkMsg) {
-      mainFilter.createdAt = { $lte: rootForkMsg.createdAt };
-    }
-  }
-  const mainHistory = await Message.find(mainFilter)
-    .sort({ createdAt: 1 })
-    .limit(MAX_HISTORY_MESSAGES)
-    .lean();
-
-  const branchFilter: Record<string, unknown> = { chatId, branchId: { $in: branchChain } };
-  if (excludeMessageId) {
-    branchFilter._id = { $ne: excludeMessageId };
-  }
-  const branchHistory = branchId
-    ? await Message.find(branchFilter)
-        .sort({ createdAt: 1 })
-        .limit(MAX_HISTORY_MESSAGES)
-        .lean()
-    : [];
-
-  for (const m of [...mainHistory, ...branchHistory]) {
-    if (m.role === "system") continue;
-    messages.push({
-      role: m.role,
-      content: m.content,
-      imageUrls: m.attachments?.map((a) => a.url),
-      attachments: m.attachments?.map((a) => ({ url: a.url, mimeType: a.mimeType })),
-    });
-  }
-
-  return messages;
-}
+export { isGroqModel };
 
 export interface GenerateChatReplyParams {
   chatId: string;
@@ -105,21 +22,16 @@ export interface GenerateChatReplyParams {
 type Message_ForContext = {
   content: string;
   imageUrls?: string[];
-  attachments?: { url: string; mimeType?: string }[];
+  attachments?: {
+    name?: string;
+    url: string;
+    mimeType?: string;
+    extractedText?: string;
+    chunks?: IDocumentChunk[];
+    status?: "processed" | "scanned_or_empty" | "error";
+    size?: number;
+  }[];
 };
-
-export function isGroqModel(model?: string): boolean {
-  if (!model) return false;
-  const m = model.toLowerCase();
-  return (
-    m === "openai/gpt-oss-20b" ||
-    m === "llama-3.1-8b-instant" ||
-    m.startsWith("openai/") ||
-    m.includes("gpt-oss") ||
-    m.startsWith("llama") ||
-    m.startsWith("groq")
-  );
-}
 
 export async function generateChatReply({
   chatId,
@@ -127,31 +39,116 @@ export async function generateChatReply({
   userMessage,
   model,
   excludeMessageId,
-}: GenerateChatReplyParams) {
-  const context = await buildContext(chatId, branchId, excludeMessageId);
-  context.push({
-    role: "user",
-    content: userMessage.content,
-    imageUrls: userMessage.imageUrls,
-    attachments: userMessage.attachments,
+}: GenerateChatReplyParams): Promise<AIResponse> {
+  // 1. Build intelligent, model-aware context with document chunk retrieval
+  const { messages, limits, estimatedTokens } = await buildIntelligentContext({
+    chatId,
+    branchId,
+    currentUserMessage: userMessage,
+    model,
+    excludeMessageId,
   });
 
-  const providerName = isGroqModel(model) ? "groq" : "gemini";
+  const primaryProviderName = isGroqModel(model) ? "groq" : "gemini";
+  const primaryModel = model || (primaryProviderName === "groq" ? "openai/gpt-oss-20b" : "gemini-3.6-flash");
+
+  // Check whether request safe limit is respected
+  if (estimatedTokens > limits.safeRequestLimit) {
+    logger.warn(
+      { estimatedTokens, safeLimit: limits.safeRequestLimit, model: primaryModel },
+      "Request size exceeds provider safe ceiling before dispatch"
+    );
+  }
+
+  const enableFallback = process.env.ENABLE_AI_FALLBACK !== "false";
+
+  // 2. Dispatch to primary provider
   try {
-    const provider = getProvider(providerName);
-    const result = await provider.generateResponse(context, { model });
+    const provider = getProvider(primaryProviderName);
+    const result = await provider.generateResponse(messages, {
+      model: primaryModel,
+      maxOutputTokens: limits.maxOutputTokens,
+    });
     return result;
   } catch (primaryErr: any) {
-    if (providerName === "gemini" && env.groqApiKey) {
-      logger.warn({ primaryErr: primaryErr?.message }, "Gemini generation failed; falling back to Groq Llama 3.3");
+    logger.warn(
+      {
+        primaryProvider: primaryProviderName,
+        primaryModel,
+        status: primaryErr?.statusCode || primaryErr?.status,
+        message: primaryErr?.message,
+      },
+      "Primary AI provider call failed"
+    );
+
+    // 3. Fallback Handling
+    // Case A: Groq failed -> fallback to Gemini 3.6 Flash (large context & generous limits)
+    if (primaryProviderName === "groq" && enableFallback && env.geminiApiKey) {
+      logger.info(
+        { primaryModel, fallbackTo: "gemini-3.6-flash" },
+        "Attempting fallback from Groq to Gemini 3.6 Flash"
+      );
       try {
-        const fallbackProvider = getProvider("groq");
-        const fallbackResult = await fallbackProvider.generateResponse(context, { model: "openai/gpt-oss-20b" });
-        return fallbackResult;
+        const fallbackProvider = getProvider("gemini");
+        const fallbackResult = await fallbackProvider.generateResponse(messages, {
+          model: "gemini-3.6-flash",
+          maxOutputTokens: 2048,
+        });
+
+        return {
+          ...fallbackResult,
+          provider: "gemini",
+          model: "gemini-3.6-flash",
+          fallbackFrom: primaryModel,
+          isFallback: true,
+        };
       } catch (fallbackErr: any) {
-        logger.error({ fallbackErr: fallbackErr?.message }, "Groq fallback also failed");
+        logger.error(
+          { fallbackErr: fallbackErr?.message },
+          "Gemini fallback also failed after Groq failure"
+        );
       }
     }
+
+    // Case B: Gemini failed -> fallback to Groq (if context size is within Groq limits)
+    if (primaryProviderName === "gemini" && enableFallback && env.groqApiKey) {
+      const groqLimits = getModelLimits("openai/gpt-oss-20b");
+
+      // Verify that context does not exceed Groq's safe budget before attempting fallback
+      if (estimatedTokens <= groqLimits.safeRequestLimit) {
+        logger.info(
+          { primaryModel, fallbackTo: "openai/gpt-oss-20b", estimatedTokens },
+          "Attempting fallback from Gemini to Groq (GPT OSS 20B)"
+        );
+        try {
+          const fallbackProvider = getProvider("groq");
+          const fallbackResult = await fallbackProvider.generateResponse(messages, {
+            model: "openai/gpt-oss-20b",
+            maxOutputTokens: groqLimits.maxOutputTokens,
+          });
+
+          return {
+            ...fallbackResult,
+            provider: "groq",
+            model: "openai/gpt-oss-20b",
+            fallbackFrom: primaryModel,
+            isFallback: true,
+          };
+        } catch (fallbackErr: any) {
+          logger.error(
+            { fallbackErr: fallbackErr?.message },
+            "Groq fallback also failed after Gemini failure"
+          );
+        }
+      } else {
+        logger.warn(
+          { estimatedTokens, groqLimit: groqLimits.safeRequestLimit },
+          "Skipping Groq fallback because context size exceeds Groq token limit"
+        );
+      }
+    }
+
+    // If fallback is disabled or unsuccessful, throw primary error
     throw primaryErr;
   }
 }
@@ -163,7 +160,17 @@ export async function logGeneration(
   latencyMs: number,
   status: "success" | "error",
   inputTokens?: number,
-  outputTokens?: number
+  outputTokens?: number,
+  fallbackFrom?: string
 ) {
-  await AIGeneration.create({ messageId, provider, model, latencyMs, status, inputTokens, outputTokens });
+  await AIGeneration.create({
+    messageId,
+    provider,
+    model,
+    latencyMs,
+    status,
+    inputTokens,
+    outputTokens,
+    fallbackFrom,
+  });
 }

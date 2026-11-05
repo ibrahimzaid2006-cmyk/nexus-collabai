@@ -16,8 +16,6 @@ import {
   Users,
   Check,
   Zap,
-  Sun,
-  Moon,
   Bot,
   ChevronsLeft,
   ChevronsRight,
@@ -26,7 +24,6 @@ import {
 } from "lucide-react";
 import { useUIStore } from "@/store/uiStore";
 import { useAuthStore } from "@/store/authStore";
-import { useThemeStore } from "@/store/themeStore";
 import { useWorkspaces, useWorkspace, useWorkspaceMembers } from "@/hooks/useWorkspaces";
 import { useChat, useUpdateChat } from "@/hooks/useChats";
 import { Avatar } from "@/components/ui/Avatar";
@@ -201,8 +198,6 @@ export function TopBar() {
     };
   }, [notifOpen]);
 
-  const { effectiveTheme, setMode } = useThemeStore();
-
   const activeWorkspaceName = isWorkspacesLoading
     ? "Loading..."
     : activeWorkspace?.type === "personal"
@@ -233,7 +228,7 @@ export function TopBar() {
     ViewIcon = Folder;
   } else if (location.pathname === "/settings") {
     viewTitle = "Settings";
-    viewSubtitle = "Manage your profile, appearance, notifications, and AI preferences.";
+    viewSubtitle = "Manage your profile, notifications, and AI preferences.";
     ViewIcon = Settings;
   }
 
@@ -256,7 +251,7 @@ export function TopBar() {
       </button>
 
       {notifOpen && (
-        <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#0e131f]/95 p-3 shadow-2xl backdrop-blur-xl z-50">
+        <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#0e131f]/95 p-3 shadow-2xl backdrop-blur-xl z-50 animate-dropdown">
           <div className="flex items-center justify-between border-b border-white/[0.08] pb-2 mb-2">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-ink-300" />
@@ -404,22 +399,33 @@ export function TopBar() {
           </div>
         </div>
       ) : (
-        /* Unified TopBar matching References 1, 3, 5 with aligned 240px sidebar anchor */
+        /* Unified TopBar with synchronized sidebar anchor and breadcrumbs */
         <>
-          {/* Left Column (240px): Canonical Brand Header aligned with Sidebar directly underneath */}
-          <div className="w-60 shrink-0 border-r border-white/[0.06] h-full flex items-center justify-between px-3.5">
-            <Link to="/dashboard" className="flex items-center gap-2.5 group" title="Nexus CollabAI">
-              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 text-white font-bold text-xs shadow-[0_0_12px_rgba(99,102,241,0.5)]">
+          {/* Left Column: Brand Header aligned with Sidebar directly underneath */}
+          <div
+            className={`transition-all duration-300 ease-in-out border-r border-white/[0.06] h-full flex items-center justify-between px-3 shrink-0 overflow-hidden ${
+              sidebarOpen ? "w-60" : "w-14 justify-center"
+            }`}
+          >
+            <Link
+              to="/dashboard"
+              className="flex items-center gap-2.5 group overflow-hidden"
+              title="Nexus CollabAI"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-400 text-white font-bold text-xs shadow-[0_0_12px_rgba(99,102,241,0.5)] shrink-0">
                 N
               </div>
-              <span className="font-display text-sm font-bold text-white tracking-tight">
-                Nexus CollabAI
-              </span>
+              {sidebarOpen && (
+                <span className="font-display text-sm font-bold text-white tracking-tight truncate transition-opacity duration-200">
+                  Nexus CollabAI
+                </span>
+              )}
             </Link>
             <button
               onClick={() => toggleSidebar()}
-              className="p-1 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+              className="p-1 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.05] transition-colors focus-visible:ring-1 focus-visible:ring-cyan-400"
               title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
             >
               {sidebarOpen ? <ChevronsLeft className="h-3.5 w-3.5" /> : <ChevronsRight className="h-3.5 w-3.5" />}
             </button>
@@ -435,18 +441,29 @@ export function TopBar() {
                 </h1>
               ) : isCollaborative && !activeChatId ? (
                 <div className="flex items-center gap-2 text-xs font-mono">
-                  <span className="text-ink-400">Workspaces</span>
+                  <Link to="/dashboard" className="text-ink-400 hover:text-cyan-300 transition-colors">
+                    Workspaces
+                  </Link>
                   <span className="text-white/20">/</span>
-                  <span className="text-white font-semibold">{activeWorkspace?.name || "Study Group"} (Team)</span>
+                  <span className="text-white font-semibold truncate">{activeWorkspace?.name || "Study Group"}</span>
+                  <span className="text-[10px] text-purple-300 bg-purple-950/40 border border-purple-500/30 px-1.5 py-0.2 rounded">
+                    Team
+                  </span>
                 </div>
               ) : currentChat ? (
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-ink-300 font-medium">Personal Chat</span>
-                  <span className="text-white/20">•</span>
-                  <span className="text-ink-400 truncate max-w-xs">{currentChat.title}</span>
+                <div className="flex items-center gap-2 text-xs truncate">
+                  <Link
+                    to={isCollaborative ? `/workspace/${activeWorkspaceId}` : "/dashboard"}
+                    className="text-ink-400 hover:text-cyan-300 font-medium transition-colors shrink-0"
+                    title={isCollaborative ? `Go to ${activeWorkspace?.name || "Workspace"}` : "Go to Dashboard"}
+                  >
+                    {isCollaborative ? activeWorkspace?.name || "Collab Workspace" : "Personal Chat"}
+                  </Link>
+                  <span className="text-white/20">/</span>
+                  <span className="text-white font-semibold truncate max-w-[150px] sm:max-w-xs">{currentChat.title}</span>
                 </div>
               ) : (
-                <span className="text-xs font-semibold text-white tracking-tight">
+                <span className="text-xs font-semibold text-white tracking-tight truncate">
                   {viewTitle}
                 </span>
               )}
@@ -473,52 +490,21 @@ export function TopBar() {
                 />
               </form>
 
-              {/* Theme & Action Controls matching Images 2, 4, 5 */}
-              {location.pathname === "/settings" ? (
-                /* Image 2: Search, Bell, Avatar */
-                null
-              ) : isCollaborative && !activeChatId ? (
-                /* Image 4: Sun, Moon side by side */
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setMode("light")}
-                    className={`p-1.5 rounded-lg transition-colors ${effectiveTheme === "light" ? "text-amber-300 bg-white/[0.08]" : "text-ink-400 hover:text-white hover:bg-white/[0.06]"}`}
-                    title="Light Mode"
-                  >
-                    <Sun className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => setMode("dark")}
-                    className={`p-1.5 rounded-lg transition-colors ${effectiveTheme === "dark" ? "text-cyan-300 bg-white/[0.08]" : "text-ink-400 hover:text-white hover:bg-white/[0.06]"}`}
-                    title="Dark Mode"
-                  >
-                    <Moon className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
-                /* Image 5: Moon, SquarePen */
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setMode(effectiveTheme === "dark" ? "light" : "dark")}
-                    className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-                    title="Toggle Theme"
-                  >
-                    <Moon className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (activeWorkspace?._id) {
-                        navigate(`/workspace/${activeWorkspace._id}`);
-                      } else {
-                        navigate("/dashboard");
-                      }
-                    }}
-                    className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors"
-                    title="New chat"
-                  >
-                    <SquarePen className="h-4 w-4" />
-                  </button>
-                </div>
+              {/* Action Controls */}
+              {location.pathname !== "/settings" && (!isCollaborative || activeChatId) && (
+                <button
+                  onClick={() => {
+                    if (activeWorkspace?._id) {
+                      navigate(`/workspace/${activeWorkspace._id}`);
+                    } else {
+                      navigate("/dashboard");
+                    }
+                  }}
+                  className="p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  title="New chat"
+                >
+                  <SquarePen className="h-4 w-4" />
+                </button>
               )}
 
               {/* Notifications Bell */}

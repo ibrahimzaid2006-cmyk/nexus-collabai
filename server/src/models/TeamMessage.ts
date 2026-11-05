@@ -5,6 +5,9 @@ export interface ITeamMessageAttachment {
   publicId: string;
   mimeType: string;
   size: number;
+  name?: string;
+  extractedText?: string;
+  status?: string;
 }
 
 export interface ITeamAIMetadata {
@@ -40,6 +43,9 @@ const teamMessageSchema = new Schema<ITeamMessage>(
         publicId: { type: String, required: true },
         mimeType: { type: String, required: true },
         size: { type: Number, required: true },
+        name: { type: String, default: "" },
+        extractedText: { type: String, default: "" },
+        status: { type: String, default: "processed" },
       },
     ],
     aiMetadata: {

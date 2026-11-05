@@ -31,10 +31,13 @@ export const createMessageSchema = z.object({
     attachments: z
       .array(
         z.object({
-          url: z.string().url(),
-          publicId: z.string(),
+          name: z.string().optional(),
+          url: z.string().min(1),
+          publicId: z.string().optional(),
           mimeType: z.string(),
           size: z.number(),
+          extractedText: z.string().optional(),
+          status: z.enum(["processed", "scanned_or_empty", "error"]).optional(),
         })
       )
       .optional(),
@@ -173,7 +176,15 @@ export const createMessage = asyncHandler(async (req: Request, res: Response) =>
   const { content, branchId, attachments, model } = req.body as {
     content: string;
     branchId?: string | null;
-    attachments?: { url: string; publicId: string; mimeType: string; size: number }[];
+    attachments?: {
+      name?: string;
+      url: string;
+      publicId?: string;
+      mimeType: string;
+      size: number;
+      extractedText?: string;
+      status?: "processed" | "scanned_or_empty" | "error";
+    }[];
     model?: string;
   };
 

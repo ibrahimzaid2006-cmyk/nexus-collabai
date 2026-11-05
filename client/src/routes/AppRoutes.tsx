@@ -18,7 +18,7 @@ const ToolsStudioPage = lazy(() => import("@/pages/ToolsStudioPage").then((m) =>
 
 function RouteFallback() {
   return (
-    <div className="flex flex-1 h-full w-full items-center justify-center p-8 bg-[#080b11]">
+    <div className="flex flex-1 h-full w-full items-center justify-center p-8 bg-[#080b11] animate-fade-in">
       <Spinner className="h-8 w-8 text-cyan-400" />
     </div>
   );

@@ -3,6 +3,7 @@ import { TeamMessage, WorkspaceContext, ITeamMessage } from "../../models";
 import { getProvider } from "../ai/providers/ProviderFactory";
 import { isGroqModel } from "../ai/ai.service";
 import { ChatMessage } from "../ai/providers/AIProvider";
+import { formatDocumentForContext } from "../upload/documentExtractor";
 import { env } from "../../config/env";
 import { logger } from "../../config/logger";
 import { getIO } from "../../sockets";
@@ -12,7 +13,13 @@ const TEAM_SYSTEM_INSTRUCTIONS =
   "You are collaborating directly with team members in this workspace. " +
   "Be concise, helpful, friendly, and collaborative. " +
   "Format code inside fenced markdown code blocks with language specifiers. " +
-  "Always address questions directly.";
+  "Always address questions directly.\n\n" +
+  "DOCUMENT & FILE UNDERSTANDING:\n" +
+  "When team members attach documents or code files, their extracted contents are provided within <attached_document> tags.\n" +
+  "1. Analyze extracted document data carefully to answer team questions, summarize content, or inspect code.\n" +
+  "2. Explicitly distinguish between facts in the uploaded documents and general knowledge.\n" +
+  "3. If an answer cannot be determined from the attached document, state that clearly.\n" +
+  "4. If a document is flagged as scanned or empty (lacking a text layer), notify the team clearly.";
 
 /**
  * Lists paginated team messages for a workspace in chronological order
@@ -60,10 +67,13 @@ export async function sendTeamMessage(params: {
   senderId: string;
   content: string;
   attachments?: Array<{
+    name?: string;
     url: string;
-    publicId: string;
+    publicId?: string;
     mimeType: string;
     size: number;
+    extractedText?: string;
+    status?: "processed" | "scanned_or_empty" | "error";
   }>;
   askAi?: boolean;
 }) {
@@ -153,10 +163,19 @@ export async function generateTeamAiReply(
         });
       } else {
         const senderName = (m.senderId as any)?.name || "Team Member";
+        let userContent = `${senderName}: ${m.content}`;
+        if (m.attachments && m.attachments.length > 0) {
+          const docSnippets = m.attachments
+            .filter((a: any) => a.extractedText)
+            .map((a: any) => formatDocumentForContext(a.name || "Document", a.mimeType, a.extractedText, a.size));
+          if (docSnippets.length > 0) {
+            userContent = `${docSnippets.join("\n\n")}\n\n${userContent}`;
+          }
+        }
         messages.push({
           role: "user",
-          content: `${senderName}: ${m.content}`,
-          imageUrls: m.attachments?.map((a: any) => a.url),
+          content: userContent,
+          imageUrls: m.attachments?.filter((a: any) => a.mimeType?.startsWith("image/")).map((a: any) => a.url),
         });
       }
     }
