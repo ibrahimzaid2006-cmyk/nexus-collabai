@@ -72,64 +72,70 @@ export async function buildIntelligentContext(
 
   const systemTokens = estimateTokenCount(systemPrompt) + 4;
 
-  // 2. Resolve Branch Ancestry
-  const branchChain: string[] = [];
-  let rootForkMessageId: any = null;
-  if (branchId) {
-    let current = await Branch.findById(branchId);
+  // 2. Resolve Branch Ancestry Chain (root branch -> target branch)
+  const branchChainDocs: any[] = [];
+  if (branchId && Types.ObjectId.isValid(branchId)) {
+    let current: any = await Branch.findById(branchId).lean();
     while (current) {
-      branchChain.unshift(String(current._id));
-      if (!current.parentBranchId) {
-        rootForkMessageId = current.forkMessageId;
-      }
-      current = current.parentBranchId ? await Branch.findById(current.parentBranchId) : null;
+      branchChainDocs.unshift(current);
+      current = current.parentBranchId
+        ? await Branch.findById(current.parentBranchId).lean()
+        : null;
     }
   }
 
-  // 3. Query Past Messages in Branch Hierarchy
+  // 3. Query Past Messages Respecting Every Ancestor Fork Cutoff
   const mainFilter: Record<string, unknown> = { chatId, branchId: null };
   if (excludeMessageId) mainFilter._id = { $ne: excludeMessageId };
-  if (rootForkMessageId) {
-    const rootForkMsg = await Message.findById(rootForkMessageId);
+  if (branchChainDocs.length > 0 && branchChainDocs[0].forkMessageId) {
+    const rootForkMsg = await Message.findById(branchChainDocs[0].forkMessageId).lean();
     if (rootForkMsg) mainFilter.createdAt = { $lte: rootForkMsg.createdAt };
   }
 
-  const mainHistory = await Message.find(mainFilter).sort({ createdAt: 1 }).limit(30).lean();
+  // Fetch the latest 30 eligible main messages (descending) then restore chronological order
+  const mainHistory = (
+    await Message.find(mainFilter).sort({ createdAt: -1 }).limit(30).lean()
+  ).reverse();
 
-  const branchFilter: Record<string, unknown> = { chatId, branchId: { $in: branchChain } };
-  if (excludeMessageId) branchFilter._id = { $ne: excludeMessageId };
-
-  const branchHistory = branchId
-    ? await Message.find(branchFilter).sort({ createdAt: 1 }).limit(30).lean()
-    : [];
-
-  const rawHistory = [...mainHistory, ...branchHistory];
-
-  // 4. Collect Available Documents in the Conversation
-  // Documents can come from current message attachments or past messages in this thread
-  const documentMap = new Map<string, DocumentSource>();
-
-  // Collect from past messages
-  for (const m of rawHistory) {
-    if (m.attachments && m.attachments.length > 0) {
-      for (const a of m.attachments as any[]) {
-        if (a.extractedText && a.name && !documentMap.has(a.name)) {
-          documentMap.set(a.name, {
-            name: a.name,
-            mimeType: a.mimeType || "application/octet-stream",
-            size: a.size,
-            extractedText: a.extractedText,
-            chunks: a.chunks,
-          });
-        }
-      }
+  const branchHistory: any[] = [];
+  for (let i = 0; i < branchChainDocs.length; i++) {
+    const currentB = branchChainDocs[i];
+    const nextB = branchChainDocs[i + 1];
+    const filter: Record<string, unknown> = {
+      chatId,
+      branchId: currentB._id,
+    };
+    if (excludeMessageId) filter._id = { $ne: excludeMessageId };
+    if (nextB?.forkMessageId) {
+      const nextForkMsg = await Message.findById(nextB.forkMessageId).lean();
+      if (nextForkMsg) filter.createdAt = { $lte: nextForkMsg.createdAt };
     }
+    const seg = (await Message.find(filter).sort({ createdAt: -1 }).limit(30).lean()).reverse();
+    branchHistory.push(...seg);
   }
 
-  // Collect from current message (overrides or adds)
-  if (currentUserMessage.attachments && currentUserMessage.attachments.length > 0) {
-    for (const a of currentUserMessage.attachments) {
-      if (a.extractedText && a.name) {
+  // Deduplicate while preserving ancestor-to-descendant chronological order and cap at latest 30
+  const seenIds = new Set<string>();
+  const combinedHistory: any[] = [];
+  for (const m of [...mainHistory, ...branchHistory]) {
+    const id = String(m._id);
+    if (!seenIds.has(id)) {
+      seenIds.add(id);
+      combinedHistory.push(m);
+    }
+  }
+  const rawHistory = combinedHistory.slice(-30);
+
+  // 4. Collect Available Documents in the Conversation
+  // Scan BOTH recent messages AND eligible earlier document-bearing messages along the
+  // exact same branch ancestry/fork cutoffs so documents attached 31+ messages ago remain
+  // retrievable without weakening branch isolation or blowing the history turn window.
+  const documentMap = new Map<string, DocumentSource>();
+
+  const registerAttachments = (attachments?: any[], overwrite = false) => {
+    if (!attachments || attachments.length === 0) return;
+    for (const a of attachments) {
+      if (a?.extractedText && a?.name && (overwrite || !documentMap.has(a.name))) {
         documentMap.set(a.name, {
           name: a.name,
           mimeType: a.mimeType || "application/octet-stream",
@@ -139,6 +145,43 @@ export async function buildIntelligentContext(
         });
       }
     }
+  };
+
+  // Current message attachments take highest precedence
+  registerAttachments(currentUserMessage.attachments, true);
+
+  // Recent history (newest -> oldest so latest version wins on duplicate filenames)
+  for (let i = rawHistory.length - 1; i >= 0; i--) {
+    registerAttachments(rawHistory[i].attachments, false);
+  }
+
+  // Older eligible document-bearing messages beyond the latest-30 window (newest -> oldest)
+  const docFilters: Array<Record<string, unknown>> = [
+    { ...mainFilter, "attachments.0": { $exists: true } },
+  ];
+  for (let i = 0; i < branchChainDocs.length; i++) {
+    const currentB = branchChainDocs[i];
+    const nextB = branchChainDocs[i + 1];
+    const bDocFilter: Record<string, unknown> = {
+      chatId,
+      branchId: currentB._id,
+      "attachments.0": { $exists: true },
+    };
+    if (excludeMessageId) bDocFilter._id = { $ne: excludeMessageId };
+    if (nextB?.forkMessageId) {
+      const nextForkMsg = await Message.findById(nextB.forkMessageId).lean();
+      if (nextForkMsg) bDocFilter.createdAt = { $lte: nextForkMsg.createdAt };
+    }
+    docFilters.push(bDocFilter);
+  }
+
+  const olderDocMsgs = await Message.find({ $or: docFilters })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .select("attachments")
+    .lean();
+  for (const m of olderDocMsgs) {
+    registerAttachments((m as any).attachments, false);
   }
 
   // 5. Intelligent Document Retrieval for the Current Query

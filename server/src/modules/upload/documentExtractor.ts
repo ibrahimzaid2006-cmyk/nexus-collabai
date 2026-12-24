@@ -29,6 +29,21 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, operationName: s
   ]);
 }
 
+async function officeResultToText(result: any): Promise<string> {
+  if (typeof result === "string") return result;
+  if (!result || typeof result !== "object") return "";
+  if (typeof result.to === "function") {
+    const converted = await result.to("text");
+    if (typeof converted === "string") return converted;
+    if (converted && typeof converted.value === "string") return converted.value;
+  }
+  if (typeof result.toText === "function") {
+    const txt = await result.toText();
+    if (typeof txt === "string") return txt;
+  }
+  return "";
+}
+
 /**
  * Truncates text safely if it exceeds max character limit, leaving a clear notice.
  */
@@ -85,12 +100,12 @@ async function extractPdf(buffer: Buffer, filename: string): Promise<ExtractionR
   } catch (primaryErr: any) {
     logger.warn({ err: primaryErr?.message, filename }, "pdf-parse failed, attempting officeparser fallback");
     try {
-      const fallbackText = await withTimeout(
+      const fallbackAst = await withTimeout(
         officeparser.parseOffice(buffer),
         PARSE_TIMEOUT_MS,
         `officeparser fallback for ${filename}`
       );
-      const clean = sanitizeText(String(fallbackText || ""));
+      const clean = sanitizeText(await officeResultToText(fallbackAst));
       if (clean && clean.length >= 20) {
         return {
           text: `[Document: ${filename}]\n\n` + applyLengthLimit(clean, filename),
@@ -134,12 +149,12 @@ async function extractWord(buffer: Buffer, filename: string, isDocx: boolean): P
 
   // Fallback or legacy .doc
   try {
-    const text = await withTimeout(
+    const ast = await withTimeout(
       officeparser.parseOffice(buffer),
       PARSE_TIMEOUT_MS,
       `officeparser for ${filename}`
     );
-    const clean = sanitizeText(String(text || ""));
+    const clean = sanitizeText(await officeResultToText(ast));
     if (clean && clean.length >= 5) {
       return {
         text: `[Word Document: ${filename}]\n\n` + applyLengthLimit(clean, filename),
@@ -203,12 +218,12 @@ async function extractSpreadsheet(buffer: Buffer, filename: string): Promise<Ext
  */
 async function extractPowerPoint(buffer: Buffer, filename: string): Promise<ExtractionResult> {
   try {
-    const text = await withTimeout(
+    const ast = await withTimeout(
       officeparser.parseOffice(buffer),
       PARSE_TIMEOUT_MS,
       `officeparser presentation for ${filename}`
     );
-    const clean = sanitizeText(String(text || ""));
+    const clean = sanitizeText(await officeResultToText(ast));
 
     if (clean && clean.length >= 5) {
       return {
@@ -293,6 +308,13 @@ function extractSourceOrText(buffer: Buffer, filename: string, ext: string): Ext
     const raw = buffer.toString("utf-8");
     const lang = getLanguageFromExtension(ext);
     const clean = raw.replace(/\r\n/g, "\n");
+
+    if (!clean.trim()) {
+      return {
+        text: `[Empty file: '${filename}' contains no extractable text.]`,
+        status: "scanned_or_empty",
+      };
+    }
 
     const header = lang === "text" || lang === "markdown"
       ? `[File: ${filename}]`

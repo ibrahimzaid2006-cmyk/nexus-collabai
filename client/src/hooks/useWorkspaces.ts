@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
+import { getSocket, joinWorkspaceRoom, leaveWorkspaceRoom } from "@/services/socket";
 import { Workspace, WorkspaceMember, Invitation } from "@/types";
 
 export function useWorkspaces() {
@@ -37,6 +39,36 @@ export function useCreateWorkspace() {
 }
 
 export function useWorkspaceMembers(workspaceId?: string) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    const socket = getSocket();
+    const invalidateMembers = () => {
+      queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] });
+    };
+    const onMemberJoined = (payload?: { chatId?: string }) => {
+      if (payload?.chatId) return;
+      invalidateMembers();
+    };
+    const onMemberLeft = () => {
+      invalidateMembers();
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    };
+
+    joinWorkspaceRoom(workspaceId);
+    socket.on("member:joined", onMemberJoined);
+    socket.on("member:updated", invalidateMembers);
+    socket.on("member:left", onMemberLeft);
+    return () => {
+      socket.off("member:joined", onMemberJoined);
+      socket.off("member:updated", invalidateMembers);
+      socket.off("member:left", onMemberLeft);
+      leaveWorkspaceRoom(workspaceId);
+    };
+  }, [workspaceId, queryClient]);
+
   return useQuery({
     queryKey: ["workspaces", workspaceId, "members"],
     queryFn: async () => {
@@ -55,7 +87,11 @@ export function useRemoveMember(workspaceId: string) {
     mutationFn: async (userId: string) => {
       await api.delete(`/api/workspaces/${workspaceId}/members/${userId}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId, "members"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] });
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    },
   });
 }
 
@@ -110,7 +146,10 @@ export function useCreateLinkInvitation(workspaceId: string) {
   });
 }
 
-export function useWorkspaceInvitations(workspaceId?: string) {
+export function useWorkspaceInvitations(
+  workspaceId?: string,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: ["workspaces", workspaceId, "invitations"],
     queryFn: async () => {
@@ -119,7 +158,7 @@ export function useWorkspaceInvitations(workspaceId?: string) {
       );
       return data.invitations;
     },
-    enabled: Boolean(workspaceId),
+    enabled: Boolean(workspaceId) && (options?.enabled ?? true),
   });
 }
 

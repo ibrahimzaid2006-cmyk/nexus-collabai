@@ -45,23 +45,19 @@ export function ToolsStudioPage() {
   const currentYear = new Date().getFullYear();
 
   // Panel 1: Web Search State
-  const [searchQuery, setSearchQuery] = useState(`Latest web frameworks, AI models, and cloud tech in ${currentYear}`);
-  const [searchResult, setSearchResult] = useState<string | null>(
-    `• Grounded verification active: Real-time web retrieval anchored to present day (${currentYear}).\n• Live synthesis with automated source attribution and contemporary fact verification.\n• Ready to ground your prompt with current documentation, contemporary releases, and verified facts.`
-  );
-  const [searchSources, setSearchSources] = useState<string[]>(["google.com", "verified-live-web"]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResult, setSearchResult] = useState<string | null>(null);
+  const [searchSources, setSearchSources] = useState<string[]>([]);
+  const [searchGrounded, setSearchGrounded] = useState<boolean | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchCopied, setSearchCopied] = useState(false);
 
   // Panel 2: Code Runner State
   const [codeLang, setCodeLang] = useState<"typescript" | "python" | "javascript">("typescript");
   const [code, setCode] = useState(
-    `// Nexus CollabAI Sandbox Runner\nconst data = [12, 24, 36, 48, 60];\nconst stats = {\n  count: data.length,\n  total: data.reduce((a, b) => a + b, 0),\n  average: data.reduce((a, b) => a + b, 0) / data.length,\n};\n\nconsole.log("Sandbox execution completed successfully:");\nconsole.log(JSON.stringify(stats, null, 2));`
+    `// Nexus CollabAI Code Runner\nconst data = [12, 24, 36, 48, 60];\nconst stats = {\n  count: data.length,\n  total: data.reduce((a, b) => a + b, 0),\n  average: data.reduce((a, b) => a + b, 0) / data.length,\n};\n\nconsole.log(JSON.stringify(stats, null, 2));`
   );
-  const [codeOutput, setCodeOutput] = useState<{ output: string; error?: string; executionTimeMs: number } | null>({
-    output: "Sandbox execution completed successfully:\n{\n  \"count\": 5,\n  \"total\": 180,\n  \"average\": 36\n}",
-    executionTimeMs: 24,
-  });
+  const [codeOutput, setCodeOutput] = useState<{ output: string; error?: string; executionTimeMs: number } | null>(null);
   const [codeLoading, setCodeLoading] = useState(false);
 
   // Panel 3: Image Generator State
@@ -74,18 +70,22 @@ export function ToolsStudioPage() {
     if (!searchQuery.trim() || searchLoading) return;
     setSearchLoading(true);
     setSearchResult(null);
+    setSearchSources([]);
+    setSearchGrounded(null);
     try {
-      const { data } = await api.post<{ result: string; query: string; sources?: string[] }>("/api/ai/web-search", {
+      const { data } = await api.post<{
+        result: string;
+        query: string;
+        grounded?: boolean;
+        sources?: string[];
+      }>("/api/ai/web-search", {
         query: searchQuery.trim(),
       });
       setSearchResult(data.result);
-      if (data.sources && data.sources.length > 0) {
-        setSearchSources(data.sources);
-      } else {
-        setSearchSources(["google.com", "verified-live-web"]);
-      }
+      setSearchGrounded(typeof data.grounded === "boolean" ? data.grounded : null);
+      setSearchSources(Array.isArray(data.sources) ? data.sources : []);
     } catch (err: any) {
-      addNotification(err.response?.data?.message || "Failed to search the web", "error");
+      addNotification(err?.message || "Failed to search the web", "error");
     } finally {
       setSearchLoading(false);
     }
@@ -171,7 +171,7 @@ export function ToolsStudioPage() {
     } catch (err: any) {
       setCodeOutput({
         output: "",
-        error: err.response?.data?.error || err.response?.data?.message || "Execution failed",
+        error: err?.message || "Execution failed",
         executionTimeMs: 0,
       });
     } finally {
@@ -188,7 +188,7 @@ export function ToolsStudioPage() {
       });
       setGeneratedImageUrl(data.imageUrl);
     } catch (err: any) {
-      addNotification(err.response?.data?.message || "Failed to generate image", "error");
+      addNotification(err?.message || "Failed to generate image", "error");
     } finally {
       setImageLoading(false);
     }
@@ -234,7 +234,21 @@ export function ToolsStudioPage() {
 
             {/* Grounded Result Card */}
             <div className="rounded-xl border border-white/[0.06] bg-[#070a0f] p-4 space-y-3">
-              <span className="text-xs font-semibold text-white block">Grounded Result</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-white block">
+                  {searchGrounded === false ? "Model Fallback Response" : "Grounded Result"}
+                </span>
+                {searchGrounded === false && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                    Not live web grounded
+                  </span>
+                )}
+                {searchGrounded === true && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                    Live web grounded
+                  </span>
+                )}
+              </div>
               <div className="text-xs text-ink-200 leading-relaxed space-y-1.5 select-text">
                 {searchResult ? (
                   searchResult.split("\n").map((line, idx) => (
@@ -342,18 +356,33 @@ export function ToolsStudioPage() {
               />
             </div>
 
-            {/* Terminal Sandbox Output */}
+            {/* Terminal Output */}
             {codeOutput && (
               <div className="rounded-xl border border-white/[0.06] bg-[#070a0f] p-3 text-xs font-mono space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    SUCCESS
+                  <span
+                    className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                      codeOutput.error
+                        ? "bg-red-500/20 text-red-400 border-red-500/30"
+                        : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                    }`}
+                  >
+                    {codeOutput.error ? "ERROR" : "SUCCESS"}
                   </span>
-                  <span className="text-[10px] text-ink-500">Executed in {codeOutput.executionTimeMs}ms • Exit code: 0</span>
+                  <span className="text-[10px] text-ink-500">
+                    Executed in {codeOutput.executionTimeMs}ms
+                  </span>
                 </div>
-                <div className="text-[11px] text-ink-200 pt-1">
-                  Stdout: {codeOutput.output || codeOutput.error || "Execution completed."}
-                </div>
+                {codeOutput.output && (
+                  <pre className="text-[11px] text-ink-200 pt-1 whitespace-pre-wrap break-words max-h-48 overflow-y-auto m-0 font-mono">
+                    {codeOutput.output}
+                  </pre>
+                )}
+                {codeOutput.error && (
+                  <pre className="text-[11px] text-red-400 pt-1 whitespace-pre-wrap break-words max-h-48 overflow-y-auto m-0 font-mono">
+                    {codeOutput.error}
+                  </pre>
+                )}
               </div>
             )}
           </div>
@@ -472,9 +501,13 @@ export function ToolsStudioPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(imagePrompt);
-                  addNotification("Prompt copied to clipboard", "info");
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(imagePrompt);
+                    addNotification("Prompt copied to clipboard", "info");
+                  } catch {
+                    addNotification("Could not copy prompt to clipboard", "error");
+                  }
                 }}
                 className="px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] text-xs text-ink-300 hover:text-white hover:bg-white/[0.06] transition-colors flex items-center gap-1"
               >

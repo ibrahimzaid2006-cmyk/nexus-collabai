@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import {
   GitBranch,
@@ -119,6 +119,17 @@ export function ChatPage() {
   const [refinerOutput, setRefinerOutput] = useState<string | null>(null);
   const [refinerLoading, setRefinerLoading] = useState(false);
   const [refinerError, setRefinerError] = useState<string | null>(null);
+  const refinerRequestRef = useRef(0);
+  const refinerInFlightRef = useRef(false);
+
+  useEffect(() => {
+    // Invalidate any in-flight refiner modal request when switching chats
+    refinerRequestRef.current += 1;
+    refinerInFlightRef.current = false;
+    setShowRefinerModal(false);
+    setRefinerLoading(false);
+    setCodeRunnerOutput(null);
+  }, [chatId]);
 
   // Voice Input trigger & composer text sync state
   const [startVoiceTrigger, setStartVoiceTrigger] = useState(false);
@@ -146,7 +157,7 @@ export function ChatPage() {
     }
   }, [searchParams, location.state, location.pathname, navigate]);
 
-  const { data: chat } = useChat(chatId);
+  const { data: chat, isLoading: chatLoading, isError: chatError } = useChat(chatId);
   const { data: wsData } = useWorkspace(workspaceId);
   const isCollaborative = wsData?.workspace?.type === "collaborative";
   const { data: wsContext } = useWorkspaceContext(workspaceId);
@@ -154,7 +165,7 @@ export function ChatPage() {
   const members = membersData || [];
   const { data: messages, isLoading, typingUserIds } = useMessages(chatId, branchId ?? null);
   const { data: health } = useConversationHealth(chatId as string, branchId ?? null);
-  const { data: branchTree } = useBranchTree(chatId);
+  const { data: branchTree, isLoading: branchTreeLoading } = useBranchTree(chatId);
   const sendMessage = useSendMessage(chatId as string, branchId ?? null);
   const updateChat = useUpdateChat(workspaceId as string);
   const deleteChat = useDeleteChat(workspaceId as string);
@@ -162,30 +173,49 @@ export function ChatPage() {
 
   // Dynamic Real Token Economy & Health Metrics for Individual Personal Chats
   const { estimatedTokens, maxTokens, tokenPercentage } = useMemo(() => {
-    const totalChars =
-      (messages || []).reduce((acc, m) => acc + (m.content?.length || 0), 0) +
-      (wsContext?.instructions?.length || 0) +
-      (wsContext?.knowledgeBase?.length || 0);
-    const estimated = Math.max(120, Math.round(totalChars / 4));
-    const isGroq = chat?.model === "openai/gpt-oss-20b";
-    const max = isGroq ? 8_000 : 1_000_000;
-    const percentage = Number(Math.min(100, Math.max(0.1, (estimated / max) * 100)).toFixed(1));
+    // Match backend tokenBudget.ts: ceil(chars / 3.5) + 4/msg + 258/image + extractedText
+    let estimated = 0;
+    for (const m of messages || []) {
+      estimated += Math.ceil((m.content?.length || 0) / 3.5) + 4;
+      for (const a of m.attachments || []) {
+        if (a.mimeType?.startsWith("image/")) estimated += 258;
+        if (a.extractedText) estimated += Math.ceil(a.extractedText.length / 3.5);
+      }
+    }
+    if (wsContext?.instructions) estimated += Math.ceil(wsContext.instructions.length / 3.5);
+    if (wsContext?.knowledgeBase) estimated += Math.ceil(wsContext.knowledgeBase.length / 3.5);
+    const isGroq = Boolean(chat?.model && (chat.model.includes("gpt-oss") || chat.model.startsWith("llama") || chat.model.startsWith("openai/")));
+    const max = isGroq ? 6_000 : 120_000;
+    const percentage = estimated > 0 ? Number(Math.min(100, Math.max(0.1, (estimated / max) * 100)).toFixed(1)) : 0;
     return { estimatedTokens: estimated, maxTokens: max, tokenPercentage: percentage };
   }, [messages, wsContext?.instructions, wsContext?.knowledgeBase, chat?.model]);
 
-  // Compute Overall Health Score
-  let computedHealthScore = 100;
-  let computedHealthStatus = "Optimal";
-  if (health?.metrics) {
-    const goalScore = health.metrics.goalClarity?.score ?? 100;
-    const contextScore = health.metrics.contextQuality?.score ?? 100;
+  // Compute Overall Health Score (only when genuine analysis exists with sufficient data)
+  const hasHealthAnalysis = Boolean(
+    health?.metrics &&
+      health.metrics.goalClarity?.status !== "Insufficient data" &&
+      health.metrics.contextQuality?.status !== "Insufficient data"
+  );
+  const hasInsufficientHealth = Boolean(
+    health?.metrics &&
+      (health.metrics.goalClarity?.status === "Insufficient data" ||
+        health.metrics.contextQuality?.status === "Insufficient data")
+  );
+  let computedHealthScore: number | null = null;
+  let computedHealthStatus = "Not analyzed";
+  if (hasHealthAnalysis && health?.metrics) {
+    const goalScore = Number.isFinite(health.metrics.goalClarity?.score) ? health.metrics.goalClarity.score : 0;
+    const contextScore = Number.isFinite(health.metrics.contextQuality?.score) ? health.metrics.contextQuality.score : 0;
     if (health.metrics.workspaceAlignment?.ownerGuidelinesFound && health.metrics.workspaceAlignment?.status !== "Not Applicable") {
-      const alignScore = health.metrics.workspaceAlignment.score ?? 100;
+      const alignScore = Number.isFinite(health.metrics.workspaceAlignment.score) ? health.metrics.workspaceAlignment.score : 0;
       computedHealthScore = Math.round(goalScore * 0.35 + contextScore * 0.35 + alignScore * 0.30);
     } else {
       computedHealthScore = Math.round(goalScore * 0.5 + contextScore * 0.5);
     }
+    computedHealthScore = Math.max(0, Math.min(100, computedHealthScore));
     computedHealthStatus = computedHealthScore >= 80 ? "Optimal" : computedHealthScore >= 60 ? "Moderate" : "Review Needed";
+  } else if (hasInsufficientHealth) {
+    computedHealthStatus = "Insufficient data";
   }
 
   const activeBranch = useMemo(() => {
@@ -217,15 +247,33 @@ export function ChatPage() {
 
   const handleConfirmRename = () => {
     const trimmed = renameTitle.trim();
-    if (trimmed && trimmed !== chat?.title) {
-      updateChat.mutate({ chatId: chatId as string, title: trimmed });
+    if (!trimmed) {
+      addNotification("Conversation title cannot be empty", "error");
+      return;
+    }
+    if (trimmed !== chat?.title) {
+      updateChat.mutate(
+        { chatId: chatId as string, title: trimmed },
+        {
+          onSuccess: () => setShowRenameModal(false),
+          onError: (err: any) =>
+            addNotification(err?.message || "Failed to rename conversation", "error"),
+        }
+      );
+      return;
     }
     setShowRenameModal(false);
   };
 
   const handleTogglePinChat = () => {
     if (chat) {
-      updateChat.mutate({ chatId: chatId as string, isPinned: !chat.isPinned });
+      updateChat.mutate(
+        { chatId: chatId as string, isPinned: !chat.isPinned },
+        {
+          onError: (err: any) =>
+            addNotification(err?.message || "Failed to update pin status", "error"),
+        }
+      );
     }
   };
 
@@ -235,20 +283,79 @@ export function ChatPage() {
 
   const handleConfirmDelete = () => {
     deleteChat.mutate(chatId as string, {
-      onSuccess: () => navigate(`/workspace/${workspaceId}`),
+      onSuccess: () => {
+        setShowDeleteModal(false);
+        navigate(`/workspace/${workspaceId}`);
+      },
+      onError: (err: any) => {
+        setShowDeleteModal(false);
+        addNotification(err?.message || "Failed to delete conversation", "error");
+      },
     });
-    setShowDeleteModal(false);
   };
 
   if (!workspaceId || !chatId) return null;
+
+  if (chatLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center bg-[#080b11]">
+        <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+      </div>
+    );
+  }
+
+  if (chatError || !chat) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center p-6 text-center bg-[#080b11]">
+        <div className="max-w-md rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-8 shadow-xl">
+          <MessageSquare className="mx-auto mb-3 h-8 w-8 text-ink-400" />
+          <h2 className="font-display text-lg font-semibold text-white">Conversation not found</h2>
+          <p className="mt-2 text-xs text-ink-400 leading-relaxed">
+            This conversation may have been deleted or you don't have access to it.
+          </p>
+          <Link
+            to={isCollaborative ? `/workspace/${workspaceId}` : "/dashboard"}
+            className="btn-primary mt-5 inline-flex items-center gap-2 text-xs"
+          >
+            <span>{isCollaborative ? "Back to Workspace" : "Back to Dashboard"}</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (branchId && !branchTreeLoading && branchTree && !activeBranch) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center p-6 text-center bg-[#080b11]">
+        <div className="max-w-md rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-8 shadow-xl">
+          <GitBranch className="mx-auto mb-3 h-8 w-8 text-cyan-400" />
+          <h2 className="font-display text-lg font-semibold text-white">Branch not found</h2>
+          <p className="mt-2 text-xs text-ink-400 leading-relaxed">
+            This branch may have been deleted or you don't have access to it.
+          </p>
+          <Link
+            to={`/workspace/${workspaceId}/chat/${chatId}`}
+            className="btn-primary mt-5 inline-flex items-center gap-2 text-xs"
+          >
+            <span>Return to main conversation</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const selectedModel =
     chat?.model === "openai/gpt-oss-20b"
       ? "openai/gpt-oss-20b"
       : "gemini-3.6-flash";
 
-  const handleSend = (content: string, attachments: MessageAttachment[]) => {
-    sendMessage.mutate({ content, attachments, model: selectedModel });
+  const handleSend = async (content: string, attachments: MessageAttachment[]): Promise<boolean> => {
+    try {
+      await sendMessage.mutateAsync({ content, attachments, model: selectedModel });
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const handleGenerateImage = async () => {
@@ -299,7 +406,7 @@ export function ChatPage() {
     } catch (err: any) {
       setCodeRunnerOutput({
         output: "",
-        error: err.response?.data?.error || err.response?.data?.message || "Execution failed",
+        error: err?.message || "Execution failed",
         executionTimeMs: 0,
       });
     } finally {
@@ -308,18 +415,31 @@ export function ChatPage() {
   };
 
   const handleRefinePromptModal = async () => {
-    if (!refinerInput.trim() || refinerLoading) return;
+    if (!refinerInput.trim() || refinerLoading || refinerInFlightRef.current) return;
+    refinerInFlightRef.current = true;
+    const reqId = ++refinerRequestRef.current;
     setRefinerLoading(true);
     setRefinerError(null);
     try {
       const { data } = await api.post<{ enhancedPrompt: string }>("/api/ai/enhance-prompt", {
         prompt: refinerInput.trim(),
       });
-      setRefinerOutput(data.enhancedPrompt || (data as any).prompt || "");
+      if (reqId !== refinerRequestRef.current) return;
+      const result = (data.enhancedPrompt || (data as any).prompt || "").trim();
+      if (!result) {
+        setRefinerError("Refinement returned an empty result. Your original prompt was preserved.");
+      } else {
+        setRefinerOutput(result);
+      }
     } catch (err: any) {
-      setRefinerError(err.response?.data?.message || "Failed to refine prompt.");
+      if (reqId === refinerRequestRef.current) {
+        setRefinerError(err?.message || "Failed to refine prompt. Your original prompt was preserved.");
+      }
     } finally {
-      setRefinerLoading(false);
+      refinerInFlightRef.current = false;
+      if (reqId === refinerRequestRef.current) {
+        setRefinerLoading(false);
+      }
     }
   };
 
@@ -441,6 +561,7 @@ export function ChatPage() {
         />
         <TypingIndicator count={typingUserIds.length} />
         <PromptComposer
+          key={chatId}
           onSend={handleSend}
           onType={notifyTyping}
           sending={sendMessage.isPending}
@@ -487,7 +608,9 @@ export function ChatPage() {
                       )}
                     <span
                       className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                        computedHealthScore >= 80
+                        computedHealthScore === null
+                          ? "bg-white/[0.04] border-white/[0.12] text-ink-400"
+                          : computedHealthScore >= 80
                           ? "bg-cyan-950/40 border-cyan-500/30 text-cyan-300"
                           : computedHealthScore >= 60
                           ? "bg-amber-950/40 border-amber-500/30 text-amber-300"
@@ -513,13 +636,15 @@ export function ChatPage() {
                         />
                         <path
                           className={`${
-                            computedHealthScore >= 80
+                            computedHealthScore === null
+                              ? "text-white/[0.12]"
+                              : computedHealthScore >= 80
                               ? "text-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.6)]"
                               : computedHealthScore >= 60
                               ? "text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]"
                               : "text-rose-400 drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]"
                           }`}
-                          strokeDasharray={`${computedHealthScore}, 100`}
+                          strokeDasharray={`${computedHealthScore ?? 0}, 100`}
                           strokeWidth="3.5"
                           strokeLinecap="round"
                           stroke="currentColor"
@@ -529,13 +654,17 @@ export function ChatPage() {
                       </svg>
                       <div className="absolute flex flex-col items-center">
                         <span className="font-display text-lg font-bold text-white tracking-tight">
-                          {computedHealthScore}
+                          {computedHealthScore !== null ? computedHealthScore : "—"}
                         </span>
                         <span className="text-[9px] text-ink-500 -mt-1 font-mono">/100</span>
                       </div>
                     </div>
-                    <span className="text-[10px] font-semibold text-cyan-300 mt-1.5 text-center">
-                      {computedHealthScore >= 80
+                    <span className={`text-[10px] font-semibold mt-1.5 text-center ${computedHealthScore !== null ? "text-cyan-300" : "text-ink-400"}`}>
+                      {computedHealthScore === null
+                        ? hasInsufficientHealth
+                          ? "Insufficient Data"
+                          : "Not Analyzed Yet"
+                        : computedHealthScore >= 80
                         ? "Optimal Context Health"
                         : computedHealthScore >= 60
                         ? "Moderate Context Health"
@@ -811,6 +940,8 @@ export function ChatPage() {
                     <TeamLoungeWidget
                       workspaceId={workspaceId}
                       onOpenHealth={() => setActiveTab("context")}
+                      healthScore={computedHealthScore}
+                      healthStatus={computedHealthScore !== null ? computedHealthStatus : null}
                     />
                   </div>
                 </div>
@@ -1116,7 +1247,11 @@ export function ChatPage() {
       {/* Prompt Refiner Modal */}
       <Modal
         open={showRefinerModal}
-        onClose={() => setShowRefinerModal(false)}
+        onClose={() => {
+          refinerRequestRef.current += 1;
+          setRefinerLoading(false);
+          setShowRefinerModal(false);
+        }}
         title="AI Prompt Refiner"
       >
         <div className="space-y-4">
@@ -1230,8 +1365,9 @@ export function ChatPage() {
         open={showDeleteModal}
         title="Delete Conversation"
         message="Are you sure you want to permanently delete this chat? All messages and associated conversation branches will be removed."
-        confirmLabel="Delete"
+        confirmLabel={deleteChat.isPending ? "Deleting..." : "Delete"}
         danger
+        confirmDisabled={deleteChat.isPending}
         onCancel={() => setShowDeleteModal(false)}
         onConfirm={handleConfirmDelete}
       />

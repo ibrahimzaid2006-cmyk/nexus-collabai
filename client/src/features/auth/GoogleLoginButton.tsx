@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGoogleLogin } from "@/hooks/useAuth";
+import { useUIStore } from "@/store/uiStore";
+import { getSafeRedirectPath } from "@/utils/safeRedirect";
+import { clearActiveGsiCallback, renderGoogleButtonOnce, GsiCredentialCallback } from "./gsi";
 
 declare global {
   interface Window {
@@ -10,6 +13,7 @@ declare global {
           initialize: (config: Record<string, unknown>) => void;
           renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
           prompt?: (momentListener?: (notification: unknown) => void) => void;
+          disableAutoSelect?: () => void;
         };
       };
     };
@@ -25,26 +29,70 @@ export function GoogleLoginButton({ redirectTo = "/dashboard" }: { redirectTo?: 
   const containerRef = useRef<HTMLDivElement>(null);
   const login = useGoogleLogin();
   const navigate = useNavigate();
+  const addNotification = useUIStore((s) => s.addNotification);
+  const safeRedirectTo = getSafeRedirectPath(redirectTo, "/dashboard");
+  const loginMutateRef = useRef(login.mutateAsync);
+  const navigateRef = useRef(navigate);
+  const addNotificationRef = useRef(addNotification);
+  const redirectToRef = useRef(safeRedirectTo);
+
+  useEffect(() => {
+    loginMutateRef.current = login.mutateAsync;
+    navigateRef.current = navigate;
+    addNotificationRef.current = addNotification;
+    redirectToRef.current = safeRedirectTo;
+  }, [login.mutateAsync, navigate, addNotification, safeRedirectTo]);
 
   useEffect(() => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (!clientId || !window.google || !containerRef.current) return;
+    if (!clientId) return;
 
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: async (response: { credential: string }) => {
-        await login.mutateAsync(response.credential);
-        navigate(redirectTo);
-      },
-    });
+    let cancelled = false;
+    let timer: number | undefined;
+    let attempts = 0;
 
-    window.google.accounts.id.renderButton(containerRef.current, {
-      theme: "filled_black",
-      size: "large",
-      shape: "pill",
-      width: 280,
-    });
-  }, [login, navigate, redirectTo]);
+    const handleCredential: GsiCredentialCallback = async (response) => {
+      try {
+        await loginMutateRef.current(response.credential);
+        if (redirectToRef.current) {
+          navigateRef.current(redirectToRef.current);
+        }
+      } catch (err: any) {
+        console.error("Google sign-in error:", err);
+        addNotificationRef.current(err?.message || "Google Sign-In failed", "error");
+      }
+    };
+
+    const initGsi = () => {
+      if (cancelled || !containerRef.current) return false;
+      return renderGoogleButtonOnce(
+        containerRef.current,
+        clientId,
+        handleCredential,
+        {
+          theme: "filled_black",
+          size: "large",
+          shape: "pill",
+          width: 280,
+        }
+      );
+    };
+
+    if (!initGsi()) {
+      timer = window.setInterval(() => {
+        attempts += 1;
+        if (initGsi() || attempts >= 25) {
+          if (timer !== undefined) window.clearInterval(timer);
+        }
+      }, 200);
+    }
+
+    return () => {
+      cancelled = true;
+      clearActiveGsiCallback(handleCredential);
+      if (timer !== undefined) window.clearInterval(timer);
+    };
+  }, []);
 
   if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) {
     return (

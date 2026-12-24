@@ -14,15 +14,17 @@ export function GuestPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [messages, setMessages] = useState<GuestMessage[]>([]);
-  const [text, setText] = useState(searchParams.get("prompt") || "");
+  const [text, setText] = useState("");
+  const appliedInitialPromptRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const promptQuery = searchParams.get("prompt");
-    if (promptQuery) {
-      setText((prev) => (prev ? `${prev}\n\n${promptQuery}` : promptQuery));
+    if (promptQuery && !appliedInitialPromptRef.current) {
+      appliedInitialPromptRef.current = true;
+      setText(promptQuery);
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete("prompt");
       const nextQuery = nextParams.toString();
@@ -49,6 +51,7 @@ export function GuestPage() {
       content: trimmed,
     };
 
+    const priorHistory = messages.map((m) => ({ role: m.role, content: m.content }));
     const updatedHistory = [...messages, userMsg];
     setMessages(updatedHistory);
     setText("");
@@ -58,7 +61,7 @@ export function GuestPage() {
     try {
       const { data } = await api.post<{ reply: string; model?: string }>("/api/ai/guest", {
         message: trimmed,
-        history: updatedHistory.map((m) => ({ role: m.role, content: m.content })),
+        history: priorHistory,
       });
 
       const aiMsg: GuestMessage = {
@@ -71,7 +74,7 @@ export function GuestPage() {
     } catch (err: any) {
       console.error("Guest AI chat error:", err);
       setError(
-        err.response?.data?.message ||
+        err?.message ||
           "Sorry, couldn't get a response right now. Please try again or sign in."
       );
     } finally {

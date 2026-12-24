@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -10,16 +10,19 @@ import {
   RotateCcw,
   Ban,
   ArrowRight,
-  Info,
   Compass,
+  Sparkles,
 } from "lucide-react";
 import {
   useConversationHealth,
   useAnalyzeConversation,
+  useOptimizeConversation,
   useUpdateHealthItem,
 } from "@/hooks/useConversationHealth";
-import { UnresolvedItemFinding } from "@/types";
+import { OptimizationSummary, UnresolvedItemFinding } from "@/types";
 import { ItemSummaryModal } from "./ItemSummaryModal";
+import { OptimizationModal } from "./OptimizationModal";
+import { useUIStore } from "@/store/uiStore";
 
 interface ConversationHealthPanelProps {
   chatId: string;
@@ -27,18 +30,51 @@ interface ConversationHealthPanelProps {
 }
 
 export function ConversationHealthPanel({ chatId, branchId }: ConversationHealthPanelProps) {
-  const { data: health, isLoading } = useConversationHealth(chatId, branchId);
+  const { data: health, isLoading, isError, error } = useConversationHealth(chatId, branchId);
   const analyzeMutation = useAnalyzeConversation(chatId, branchId);
+  const optimizeMutation = useOptimizeConversation(chatId, branchId);
   const updateItemMutation = useUpdateHealthItem(chatId, branchId);
+  const addNotification = useUIStore((s) => s.addNotification);
 
   const [selectedSummaryItem, setSelectedSummaryItem] = useState<UnresolvedItemFinding | null>(null);
+  const [optimizationModalSummary, setOptimizationModalSummary] = useState<OptimizationSummary | null>(null);
+
+  // Reset modal states when switching conversations or branches
+  useEffect(() => {
+    setSelectedSummaryItem(null);
+    setOptimizationModalSummary(null);
+  }, [chatId, branchId]);
 
   const handleAnalyze = () => {
-    analyzeMutation.mutate();
+    if (analyzeMutation.isPending) return;
+    analyzeMutation.mutate(undefined, {
+      onError: (err: any) => {
+        addNotification(err?.message || "Failed to analyze conversation health.", "error");
+      },
+    });
+  };
+
+  const handleOptimize = () => {
+    if (optimizeMutation.isPending) return;
+    optimizeMutation.mutate(undefined, {
+      onSuccess: (summary) => {
+        setOptimizationModalSummary(summary);
+      },
+      onError: (err: any) => {
+        addNotification(err?.message || "Failed to optimize conversation.", "error");
+      },
+    });
   };
 
   const handleItemAction = (itemId: string, action: "resolve" | "ignore" | "open") => {
-    updateItemMutation.mutate({ itemId, action });
+    updateItemMutation.mutate(
+      { itemId, action },
+      {
+        onError: (err: any) => {
+          addNotification(err?.message || "Failed to update finding status.", "error");
+        },
+      }
+    );
   };
 
   return (
@@ -61,7 +97,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
           Audit conversation flow for goal clarity, repeated topics, conflicting decisions, and unresolved tasks.
         </p>
 
-        <div className="pt-1">
+        <div className="pt-1 space-y-2">
           <button
             onClick={handleAnalyze}
             disabled={analyzeMutation.isPending}
@@ -79,7 +115,41 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
               </>
             )}
           </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleOptimize}
+              disabled={optimizeMutation.isPending}
+              className="btn-secondary flex-1 justify-center text-xs py-1.5"
+            >
+              {optimizeMutation.isPending ? (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  Summarizing...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
+                  Optimize Summary
+                </>
+              )}
+            </button>
+            {health?.optimizationSummary?.goal && (
+              <button
+                onClick={() => setOptimizationModalSummary(health.optimizationSummary ?? null)}
+                className="btn-secondary text-xs py-1.5 px-2.5"
+                title="View saved optimization summary"
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
+        {(analyzeMutation.isError || optimizeMutation.isError || isError) && (
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-300">
+            {((analyzeMutation.error || optimizeMutation.error || error) as any)?.message ||
+              "Unable to load or compute conversation health."}
+          </div>
+        )}
       </div>
 
       {/* Loading state for initial fetch */}
@@ -91,7 +161,7 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
       )}
 
       {/* Not analyzed yet banner */}
-      {!isLoading && !health && (
+      {!isLoading && !isError && !health && (
         <div className="rounded-xl border border-dashed border-white/[0.12] bg-[#0c1017]/40 p-6 text-center space-y-2">
           <Activity className="h-8 w-8 text-cyan-500/40 mx-auto" />
           <p className="text-xs font-medium text-ink-300">No health analysis performed yet</p>
@@ -127,20 +197,30 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                     {health.metrics.goalClarity.status}
                   </span>
                   <span className="font-mono font-bold text-ink-100">
-                    {health.metrics.goalClarity.score}%
+                    {health.metrics.goalClarity.status === "Insufficient data"
+                      ? "—"
+                      : `${health.metrics.goalClarity.score}%`}
                   </span>
                 </div>
               </div>
               <div className="h-1.5 w-full bg-ink-800/70 rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-500 ${
-                    health.metrics.goalClarity.score >= 80
+                    health.metrics.goalClarity.status === "Insufficient data"
+                      ? "bg-white/[0.1]"
+                      : health.metrics.goalClarity.score >= 80
                       ? "bg-emerald-400"
                       : health.metrics.goalClarity.score >= 60
                       ? "bg-amber-400"
                       : "bg-rose-400"
                   }`}
-                  style={{ width: `${health.metrics.goalClarity.score}%` }}
+                  style={{
+                    width: `${
+                      health.metrics.goalClarity.status === "Insufficient data"
+                        ? 0
+                        : health.metrics.goalClarity.score
+                    }%`,
+                  }}
                 />
               </div>
               {health.metrics.goalClarity.explanation && (
@@ -167,20 +247,30 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
                     {health.metrics.contextQuality.status}
                   </span>
                   <span className="font-mono font-bold text-ink-100">
-                    {health.metrics.contextQuality.score}%
+                    {health.metrics.contextQuality.status === "Insufficient data"
+                      ? "—"
+                      : `${health.metrics.contextQuality.score}%`}
                   </span>
                 </div>
               </div>
               <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-500 ${
-                    health.metrics.contextQuality.score >= 75
+                    health.metrics.contextQuality.status === "Insufficient data"
+                      ? "bg-white/[0.1]"
+                      : health.metrics.contextQuality.score >= 75
                       ? "bg-emerald-400"
                       : health.metrics.contextQuality.score >= 50
                       ? "bg-blue-400"
                       : "bg-amber-400"
                   }`}
-                  style={{ width: `${health.metrics.contextQuality.score}%` }}
+                  style={{
+                    width: `${
+                      health.metrics.contextQuality.status === "Insufficient data"
+                        ? 0
+                        : health.metrics.contextQuality.score
+                    }%`,
+                  }}
                 />
               </div>
               {health.metrics.contextQuality.explanation && (
@@ -477,6 +567,12 @@ export function ConversationHealthPanel({ chatId, branchId }: ConversationHealth
             handleItemAction(selectedSummaryItem.id, "ignore");
           }
         }}
+      />
+      {/* Optimization Summary Modal */}
+      <OptimizationModal
+        open={Boolean(optimizationModalSummary)}
+        onClose={() => setOptimizationModalSummary(null)}
+        summary={optimizationModalSummary}
       />
     </div>
   );

@@ -44,14 +44,36 @@ function extractJson<T = any>(text: string): T {
 }
 
 /**
+ * Validates branchId format, existence in chatId, and private branch ownership.
+ */
+async function resolveAndAuthorizeBranch(
+  chatId: string,
+  branchId: string | null,
+  userId?: string
+) {
+  if (!branchId) return null;
+  if (!Types.ObjectId.isValid(branchId)) {
+    throw ApiError.badRequest("Invalid branch ID");
+  }
+  const branch = await Branch.findOne({ _id: branchId, chatId });
+  if (!branch) {
+    throw ApiError.notFound("Branch not found in this chat");
+  }
+  if (userId && branch.visibility === "private" && branch.createdBy.toString() !== userId) {
+    throw ApiError.forbidden("This branch is private");
+  }
+  return branch;
+}
+
+/**
  * Builds chronological list of messages up to the current branch fork point
  */
-export async function getConversationMessages(chatId: string, branchId: string | null) {
+export async function getConversationMessages(chatId: string, branchId: string | null, userId?: string) {
   if (!branchId) {
     return Message.find({ chatId, branchId: null }).sort({ createdAt: 1 });
   }
 
-  const branch = await Branch.findById(branchId);
+  const branch = await resolveAndAuthorizeBranch(chatId, branchId, userId);
   if (!branch) {
     return Message.find({ chatId, branchId: null }).sort({ createdAt: 1 });
   }
@@ -107,24 +129,37 @@ export async function getConversationMessages(chatId: string, branchId: string |
 }
 
 /**
- * Formats messages into a readable conversation transcript for AI analysis
+ * Formats messages into a readable conversation transcript for AI analysis.
+ * Caps each message at 1,000 chars and keeps the newest messages within a
+ * 16,000-char total budget so 50–100+ message chats remain safe for fallback providers.
  */
-function formatTranscript(messages: any[]): string {
-  return messages
+function formatTranscript(messages: any[], maxTotalChars = 16000): string {
+  const formatted = messages
     .filter((m) => m.content && m.content.trim())
     .map((m, idx) => {
       const role = m.role === "assistant" ? "AI Assistant" : "User";
-      // Limit very long single messages to save token window while preserving essentials
       const content = m.content.length > 1000 ? `${m.content.slice(0, 1000)}...[truncated]` : m.content;
       return `[Message ${idx + 1} - ${role}]:\n${content}`;
-    })
-    .join("\n\n---\n\n");
+    });
+
+  const selected: string[] = [];
+  let total = 0;
+  for (let i = formatted.length - 1; i >= 0; i--) {
+    const entry = formatted[i];
+    if (selected.length > 0 && total + entry.length + 7 > maxTotalChars) break;
+    selected.unshift(entry);
+    total += entry.length + 7;
+  }
+  return selected.join("\n\n---\n\n");
 }
 
 /**
  * Fetches cached conversation health if available
  */
-export async function getConversationHealth(chatId: string, branchId: string | null) {
+export async function getConversationHealth(chatId: string, branchId: string | null, userId?: string) {
+  if (branchId) {
+    await resolveAndAuthorizeBranch(chatId, branchId, userId);
+  }
   const branchObjId = branchId ? new Types.ObjectId(branchId) : null;
   return ConversationHealth.findOne({ chatId, branchId: branchObjId });
 }
@@ -195,7 +230,8 @@ async function getOwnerContextData(workspaceId: Types.ObjectId | string) {
  */
 export async function analyzeConversation(
   chatId: string,
-  branchId: string | null
+  branchId: string | null,
+  userId?: string
 ): Promise<IConversationHealth> {
   const chatDoc = await Chat.findById(chatId);
   if (!chatDoc) {
@@ -205,7 +241,7 @@ export async function analyzeConversation(
   // Retrieve workspace context provided by the owner (if any)
   const ownerContext = await getOwnerContextData(chatDoc.workspaceId);
 
-  const messages = await getConversationMessages(chatId, branchId);
+  const messages = await getConversationMessages(chatId, branchId, userId);
   const branchObjId = branchId ? new Types.ObjectId(branchId) : null;
   const existingHealth = await ConversationHealth.findOne({ chatId, branchId: branchObjId });
 
@@ -225,19 +261,19 @@ export async function analyzeConversation(
         messageCountAtAnalysis: messages.length,
         metrics: {
           goalClarity: {
-            score: 100,
+            score: 0,
             status: "Insufficient data",
             explanation: "Start having a conversation to evaluate goal clarity.",
             goalShiftDetected: false,
             currentGoal: messages[0]?.content?.slice(0, 100) || "No goal defined yet.",
           },
           contextQuality: {
-            score: 100,
+            score: 0,
             status: "Insufficient data",
             explanation: "More messages are needed to assess context quality.",
           },
           workspaceAlignment: {
-            score: 100,
+            score: 0,
             status: ownerContext ? "Aligned" : "Not Applicable",
             explanation: ownerContext
               ? `Awaiting chat activity to measure alignment against "${ownerContext.workspaceName}" directives provided by ${ownerContext.ownerName}.`
@@ -371,6 +407,7 @@ You must respond ONLY with a valid JSON object matching this exact schema:
     rawAnalysis = extractJson<RawAnalysisResult>(aiRes.content);
   } catch (err: any) {
     logger.error({ err, chatId }, "Failed to generate conversation health analysis via AI");
+    if (err instanceof ApiError) throw err;
     throw ApiError.internal("Failed to analyze conversation health: " + (err.message || "AI error"));
   }
 
@@ -431,31 +468,36 @@ You must respond ONLY with a valid JSON object matching this exact schema:
   const repeatedTopics: IRepeatedTopic[] = (rawAnalysis.repeatedTopics || []).map((r, i) => ({
     id: `rep_${Date.now()}_${i}`,
     topic: r.topic || "Topic",
-    count: Math.max(2, r.count || 2),
+    count: Math.max(2, Number.isFinite(Number(r.count)) ? Math.round(Number(r.count)) : 2),
     explanation: r.explanation || "Topic discussed multiple times.",
   }));
 
-  // 5. Unresolved Items mapping (Preserving prior user actions)
-  const unresolvedItems: IUnresolvedItem[] = (rawAnalysis.unresolvedItems || []).map((u, i) => {
-    const normalizedKey = (u.text || "").trim().toLowerCase();
-    const existingStatus = existingItemStatuses.get(normalizedKey) || "open";
-    return {
-      id: `item_${crypto.randomUUID().slice(0, 8)}_${i}`,
-      text: u.text,
-      category: u.category || "task",
-      status: existingStatus,
-      context: u.context || "",
-    };
-  });
+  // 5. Unresolved Items mapping (Preserving prior user actions; skip blank items)
+  const validCategories = new Set(["question", "decision", "task", "requirement"]);
+  const unresolvedItems: IUnresolvedItem[] = (rawAnalysis.unresolvedItems || [])
+    .filter((u) => typeof u?.text === "string" && u.text.trim().length > 0)
+    .map((u, i) => {
+      const normalizedKey = u.text.trim().toLowerCase();
+      const existingStatus = existingItemStatuses.get(normalizedKey) || "open";
+      return {
+        id: `item_${crypto.randomUUID().slice(0, 8)}_${i}`,
+        text: u.text.trim(),
+        category: validCategories.has(u.category) ? u.category : "task",
+        status: existingStatus,
+        context: u.context || "",
+      };
+    });
 
   const activeUnresolvedCount = unresolvedItems.filter((item) => item.status === "open").length;
 
   // 6. Workspace Alignment mapping (Measured against owner directives)
   let workspaceAlignment: IWorkspaceAlignment;
   if (ownerContext) {
-    const rawScore = typeof rawAnalysis.workspaceAlignment?.score === "number"
-      ? rawAnalysis.workspaceAlignment.score
-      : 85;
+    const candidateScore = rawAnalysis.workspaceAlignment?.score;
+    const rawScore =
+      typeof candidateScore === "number" && Number.isFinite(candidateScore)
+        ? Math.round(candidateScore)
+        : 85;
     const rawStatus = rawAnalysis.workspaceAlignment?.status;
     const status: "Aligned" | "Partially Aligned" | "Divergent" =
       rawStatus === "Divergent"
@@ -525,7 +567,8 @@ You must respond ONLY with a valid JSON object matching this exact schema:
  */
 export async function optimizeConversation(
   chatId: string,
-  branchId: string | null
+  branchId: string | null,
+  userId?: string
 ): Promise<IOptimizationSummary> {
   const chatDoc = await Chat.findById(chatId);
   if (!chatDoc) {
@@ -534,7 +577,7 @@ export async function optimizeConversation(
 
   const ownerContext = await getOwnerContextData(chatDoc.workspaceId);
 
-  const messages = await getConversationMessages(chatId, branchId);
+  const messages = await getConversationMessages(chatId, branchId, userId);
   if (messages.length === 0) {
     throw ApiError.badRequest("Cannot optimize an empty conversation");
   }
@@ -637,6 +680,7 @@ Respond ONLY with a valid JSON object matching this schema:
     return optimizationSummary;
   } catch (err: any) {
     logger.error({ err, chatId }, "Failed to generate conversation optimization summary");
+    if (err instanceof ApiError) throw err;
     throw ApiError.internal("Failed to optimize conversation: " + (err.message || "AI error"));
   }
 }
@@ -648,8 +692,12 @@ export async function updateItemStatus(
   chatId: string,
   branchId: string | null,
   itemId: string,
-  action: "resolve" | "ignore" | "open"
+  action: "resolve" | "ignore" | "open",
+  userId?: string
 ): Promise<IConversationHealth> {
+  if (branchId) {
+    await resolveAndAuthorizeBranch(chatId, branchId, userId);
+  }
   const branchObjId = branchId ? new Types.ObjectId(branchId) : null;
   const healthDoc = await ConversationHealth.findOne({ chatId, branchId: branchObjId });
 

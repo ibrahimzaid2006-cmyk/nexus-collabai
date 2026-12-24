@@ -7,19 +7,19 @@ import * as savedImageService from "./savedImage.service";
 
 export const saveImageSchema = z.object({
   body: z.object({
-    imageUrl: z.string().min(1),
-    prompt: z.string().min(1),
-    title: z.string().optional(),
+    imageUrl: z.string().trim().min(1, "Image URL is required"),
+    prompt: z.string().trim().min(1, "Prompt is required"),
+    title: z.string().trim().optional(),
     workspaceId: z.string().nullable().optional(),
     source: z.enum(["generator", "chat", "upload"]).optional(),
     dimensions: z
       .object({
-        width: z.number(),
-        height: z.number(),
+        width: z.number().positive(),
+        height: z.number().positive(),
       })
       .optional(),
-    format: z.string().optional(),
-    size: z.number().optional(),
+    format: z.string().trim().optional(),
+    size: z.number().nonnegative().optional(),
   }),
 });
 

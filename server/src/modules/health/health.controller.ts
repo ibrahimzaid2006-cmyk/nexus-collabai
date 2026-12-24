@@ -29,7 +29,7 @@ export const getHealth = asyncHandler(async (req: Request, res: Response) => {
 
   await assertChatOwnership(chatId, req.userId!);
 
-  const health = await healthService.getConversationHealth(chatId, branchId);
+  const health = await healthService.getConversationHealth(chatId, branchId, req.userId!);
   return res.json({ success: true, data: health });
 });
 
@@ -39,7 +39,7 @@ export const analyzeHealth = asyncHandler(async (req: Request, res: Response) =>
 
   await assertChatOwnership(chatId, req.userId!);
 
-  const health = await healthService.analyzeConversation(chatId, branchId || null);
+  const health = await healthService.analyzeConversation(chatId, branchId || null, req.userId!);
   return res.json({ success: true, data: health });
 });
 
@@ -49,7 +49,7 @@ export const optimizeHealth = asyncHandler(async (req: Request, res: Response) =
 
   await assertChatOwnership(chatId, req.userId!);
 
-  const summary = await healthService.optimizeConversation(chatId, branchId || null);
+  const summary = await healthService.optimizeConversation(chatId, branchId || null, req.userId!);
   return res.json({ success: true, data: summary });
 });
 
@@ -62,6 +62,6 @@ export const updateFindingItem = asyncHandler(async (req: Request, res: Response
 
   await assertChatOwnership(chatId, req.userId!);
 
-  const health = await healthService.updateItemStatus(chatId, branchId || null, itemId, action);
+  const health = await healthService.updateItemStatus(chatId, branchId || null, itemId, action, req.userId!);
   return res.json({ success: true, data: health });
 });

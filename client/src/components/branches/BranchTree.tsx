@@ -4,6 +4,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { BranchNode } from "@/types";
 import { useDeleteBranch } from "@/hooks/useBranches";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUIStore } from "@/store/uiStore";
 
 function getRelativeTime(dateString: string) {
   const date = new Date(dateString);
@@ -127,6 +128,7 @@ function BranchNodeCard({
   const createdDate = node.branch.createdAt || new Date().toISOString();
   const navigate = useNavigate();
   const deleteBranch = useDeleteBranch(chatId);
+  const addNotification = useUIStore((s) => s.addNotification);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const handleDelete = (e: React.MouseEvent) => {
@@ -138,12 +140,17 @@ function BranchNodeCard({
   const handleConfirmDelete = () => {
     deleteBranch.mutate(node.branch._id, {
       onSuccess: () => {
+        setShowDeleteConfirm(false);
+        addNotification(`Branch "${node.branch.name}" deleted`, "info");
         if (active) {
           navigate(basePath);
         }
       },
+      onError: (err: any) => {
+        setShowDeleteConfirm(false);
+        addNotification(err?.message || "Failed to delete branch", "error");
+      },
     });
-    setShowDeleteConfirm(false);
   };
   
   return (
@@ -167,6 +174,11 @@ function BranchNodeCard({
             <h3 className={`font-medium text-sm truncate ${active ? "text-branch-100" : "text-ink-200"}`}>
               {node.branch.name}
             </h3>
+            {node.branch.description && (
+              <p className="text-[11px] text-ink-400 truncate" title={node.branch.description}>
+                {node.branch.description}
+              </p>
+            )}
             <p className="text-[10px] text-ink-500">Created {getRelativeTime(createdDate)}</p>
           </div>
         </div>
@@ -211,8 +223,9 @@ function BranchNodeCard({
         open={showDeleteConfirm}
         title="Delete Branch"
         message={`Are you sure you want to delete branch "${node.branch.name}"? All descendant sub-branches and messages will be removed.`}
-        confirmLabel="Delete Branch"
+        confirmLabel={deleteBranch.isPending ? "Deleting..." : "Delete Branch"}
         danger
+        confirmDisabled={deleteBranch.isPending}
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={handleConfirmDelete}
       />

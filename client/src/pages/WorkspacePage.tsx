@@ -8,6 +8,7 @@ import { useChats, useCreateChat } from "@/hooks/useChats";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
 import { Tabs } from "@/components/ui/Tabs";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { WorkspaceSettings } from "@/components/workspace/WorkspaceSettings";
 import { TeamChatPanel } from "@/components/team/TeamChatPanel";
 import { LibraryPage } from "@/pages/LibraryPage";
@@ -144,12 +145,12 @@ export function WorkspacePage() {
             </div>
             <p className="text-xs text-ink-400 mt-0.5 leading-relaxed">
               {isCollaborative
-                ? "Collaborative team workspace. Brainstorm, branch conversations, and build together."
+                ? data.workspace.description || "Collaborative team workspace. Brainstorm, branch conversations, and build together."
                 : "Your private AI assistant. Create multiple chats, save your history, and work at your own pace."}
             </p>
           </div>
         </div>
-        {isCollaborative && (
+        {isCollaborative && canManage && (
           <div className="flex items-center gap-2">
             <button
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 hover:brightness-110 text-white text-xs font-semibold shadow-[0_0_18px_rgba(99,102,241,0.4)] transition-all cursor-pointer active:scale-95"
@@ -260,16 +261,20 @@ export function WorkspacePage() {
                     Team Members ({members?.length || (data?.workspace?.memberCount ?? 1)})
                   </span>
                 </div>
-                <button
-                  onClick={() => setShowInvite(true)}
-                  className="text-ink-500 hover:text-white p-1 rounded transition-colors"
-                  title="Member options"
-                >
-                  <span className="text-sm tracking-widest leading-none font-bold">•••</span>
-                </button>
+                {canManage && (
+                  <button
+                    onClick={() => setShowInvite(true)}
+                    className="text-ink-500 hover:text-white p-1 rounded transition-colors"
+                    title="Member options"
+                  >
+                    <span className="text-sm tracking-widest leading-none font-bold">•••</span>
+                  </button>
+                )}
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-2">
-                <MemberList workspaceId={workspaceId} canManage={canManage} />
+                <ErrorBoundary fallbackTitle="Unable to load member list">
+                  <MemberList workspaceId={workspaceId} canManage={canManage} myRole={data?.myRole} />
+                </ErrorBoundary>
               </div>
             </div>
           </div>
@@ -290,7 +295,9 @@ export function WorkspacePage() {
                 )}
               </div>
               <div className="rounded-2xl border border-white/[0.08] bg-[#0c1017]/80 p-5 backdrop-blur-xl">
-                <MemberList workspaceId={workspaceId} canManage={canManage} />
+                <ErrorBoundary fallbackTitle="Unable to load member list">
+                  <MemberList workspaceId={workspaceId} canManage={canManage} myRole={data?.myRole} />
+                </ErrorBoundary>
               </div>
             </div>
           </div>
@@ -311,13 +318,15 @@ export function WorkspacePage() {
         )}
       </div>
 
-      {isCollaborative && (
-        <InviteMemberModal
-          open={showInvite}
-          onClose={() => setShowInvite(false)}
-          workspaceId={workspaceId}
-          workspaceName={data?.workspace?.name}
-        />
+      {isCollaborative && canManage && (
+        <ErrorBoundary fallbackTitle="Unable to load invitation modal">
+          <InviteMemberModal
+            open={showInvite}
+            onClose={() => setShowInvite(false)}
+            workspaceId={workspaceId}
+            workspaceName={data?.workspace?.name}
+          />
+        </ErrorBoundary>
       )}
     </div>
   );

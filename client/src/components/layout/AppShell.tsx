@@ -2,7 +2,6 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Starfield } from "@/components/layout/Starfield";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
-import { Toaster } from "@/components/ui/Toast";
 import { useUIStore } from "@/store/uiStore";
 
 export function AppShell() {
@@ -19,7 +18,6 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-      <Toaster />
     </div>
   );
 }

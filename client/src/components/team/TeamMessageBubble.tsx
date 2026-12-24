@@ -179,22 +179,28 @@ export function TeamMessageBubble({ message }: { message: TeamMessage }) {
             </ReactMarkdown>
           </div>
 
-          {/* Branch Reference Card matching Reference Screenshot */}
-          {(message.content.toLowerCase().includes("branch") || message.content.toLowerCase().includes("redis") || (message as any).branchId) && (
+          {/* Branch Reference Card (only rendered when genuine branch metadata is attached) */}
+          {Boolean((message as any).branchId && (message as any).branchName) && (
             <div className="mt-2.5 rounded-xl border border-white/[0.08] bg-[#090d14] p-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <GitBranch className="h-4 w-4 text-cyan-400 shrink-0" />
                 <div className="min-w-0">
                   <span className="text-xs font-semibold text-white truncate block">
-                    Branch: {(message as any).branchName || "feat/redis-cache"}
+                    Branch: {(message as any).branchName}
                   </span>
-                  <span className="text-[10px] text-ink-500 font-mono block">
-                    (4 messages, 1 code run)
-                  </span>
+                  {typeof (message as any).branchMessageCount === "number" && (
+                    <span className="text-[10px] text-ink-500 font-mono block">
+                      {(message as any).branchMessageCount} {(message as any).branchMessageCount === 1 ? "message" : "messages"}
+                    </span>
+                  )}
                 </div>
               </div>
               <Link
-                to={`/workspace/${message.workspaceId}/chat`}
+                to={
+                  (message as any).chatId
+                    ? `/workspace/${message.workspaceId}/chat/${(message as any).chatId}/branch/${(message as any).branchId}`
+                    : `/workspace/${message.workspaceId}`
+                }
                 className="shrink-0 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-white/[0.04] text-xs font-medium text-ink-200 hover:text-white hover:bg-white/[0.08] transition-colors"
               >
                 View Branch

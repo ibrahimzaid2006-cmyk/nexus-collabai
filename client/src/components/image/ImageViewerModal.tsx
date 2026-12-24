@@ -55,6 +55,7 @@ export function ImageViewerModal({
   const [isSaved, setIsSaved] = useState(initialSaved);
   const [downloading, setDownloading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [imgLoadError, setImgLoadError] = useState(false);
 
   const user = useAuthStore((s) => s.user);
   const saveMutation = useSaveImage();
@@ -63,6 +64,7 @@ export function ImageViewerModal({
     setIsSaved(initialSaved || Boolean(imageId));
     setZoom(1);
     setStatusMessage(null);
+    setImgLoadError(false);
   }, [initialSaved, imageId, imageUrl, open]);
 
   // Handle ESC key to close
@@ -77,11 +79,15 @@ export function ImageViewerModal({
 
   if (!open) return null;
 
-  const handleCopyPrompt = () => {
+  const handleCopyPrompt = async () => {
     if (!prompt) return;
-    navigator.clipboard.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setStatusMessage("Could not copy prompt to clipboard");
+    }
   };
 
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.25, 3));
@@ -229,12 +235,20 @@ export function ImageViewerModal({
             className="transition-transform duration-150 ease-out flex items-center justify-center max-h-full max-w-full"
             style={{ transform: `scale(${zoom})` }}
           >
-            <img
-              src={imageUrl}
-              alt={prompt}
-              className="max-h-[54vh] max-w-full object-contain rounded-lg shadow-2xl"
-              style={{ maxHeight: zoom > 1 ? "none" : "54vh" }}
-            />
+            {imgLoadError ? (
+              <div className="flex flex-col items-center justify-center gap-2 text-ink-400 p-8 text-center">
+                <span className="text-sm font-medium text-ink-200">Unable to load image preview</span>
+                <span className="text-xs text-ink-500">The image source may be unavailable or expired.</span>
+              </div>
+            ) : (
+              <img
+                src={imageUrl}
+                alt={prompt}
+                className="max-h-[54vh] max-w-full object-contain rounded-lg shadow-2xl"
+                style={{ maxHeight: zoom > 1 ? "none" : "54vh" }}
+                onError={() => setImgLoadError(true)}
+              />
+            )}
           </div>
 
           {/* Floating Zoom Controls */}

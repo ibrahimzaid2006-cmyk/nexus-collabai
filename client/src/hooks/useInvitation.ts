@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
 import { Invitation, Workspace } from "@/types";
 
@@ -15,12 +15,17 @@ export function useInvitation(token?: string) {
 }
 
 export function useAcceptInvitation(token: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       const { data } = await api.post<{ workspace: Workspace; alreadyMember?: boolean }>(
         `/api/invitations/${token}/accept`
       );
       return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      queryClient.invalidateQueries({ queryKey: ["invitation", token] });
     },
   });
 }

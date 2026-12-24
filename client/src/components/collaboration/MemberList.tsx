@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { WorkspaceMember } from "@/types";
 import { usePresence } from "@/hooks/usePresence";
+import { useUIStore } from "@/store/uiStore";
 
 interface PopulatedUser {
   _id: string;
@@ -13,10 +14,19 @@ interface PopulatedUser {
   profileImage?: string;
 }
 
-export function MemberList({ workspaceId, canManage }: { workspaceId: string; canManage: boolean }) {
+export function MemberList({
+  workspaceId,
+  canManage,
+  myRole,
+}: {
+  workspaceId: string;
+  canManage: boolean;
+  myRole?: string;
+}) {
   const { data: members, isLoading } = useWorkspaceMembers(workspaceId);
-  const { data: pendingInvitations } = useWorkspaceInvitations(workspaceId);
+  const { data: pendingInvitations } = useWorkspaceInvitations(workspaceId, { enabled: canManage });
   const removeMember = useRemoveMember(workspaceId);
+  const addNotification = useUIStore((s) => s.addNotification);
   const [pendingRemoval, setPendingRemoval] = useState<WorkspaceMember | null>(null);
   const { isOnline } = usePresence(workspaceId);
 
@@ -39,29 +49,59 @@ export function MemberList({ workspaceId, canManage }: { workspaceId: string; ca
   return (
     <div className="flex flex-col space-y-3">
       {members?.map((member) => {
-        const user = member.userId as unknown as PopulatedUser;
-        const online = isOnline(user._id);
+        const rawUser = member.userId;
+        const isDeactivated = !rawUser || (typeof rawUser === "object" && Boolean((rawUser as any).isDeactivated));
+        const user: PopulatedUser =
+          rawUser && typeof rawUser === "object"
+            ? (rawUser as unknown as PopulatedUser)
+            : {
+                _id: typeof rawUser === "string" ? rawUser : member._id,
+                name: "Deactivated User",
+                email: "unavailable",
+              };
+        const online = !isDeactivated && user._id ? isOnline(user._id) : false;
         const roleLabel = member.role ? member.role.charAt(0).toUpperCase() + member.role.slice(1) : "Member";
 
         return (
           <div key={member._id} className="flex items-center justify-between group">
             <div className="flex items-center gap-3 min-w-0">
               <div className="relative shrink-0">
-                <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow-sm ${getAvatarBg(member.role)}`}>
+                <div
+                  className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow-sm ${getAvatarBg(
+                    member.role
+                  )} ${isDeactivated ? "opacity-60" : ""}`}
+                >
                   {user.name ? user.name.charAt(0).toUpperCase() : "U"}
                 </div>
               </div>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white tracking-tight">{user.name}</p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className={`truncate text-xs font-semibold text-white tracking-tight ${isDeactivated ? "text-ink-400 italic" : ""}`}>
+                    {user.name || "Deactivated User"}
+                  </p>
+                  {isDeactivated && (
+                    <span className="shrink-0 text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-normal not-italic">
+                      Inactive
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      online
+                        ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                        : "bg-ink-600"
+                    }`}
+                  />
                   <span className="text-[11px] text-ink-400 capitalize">{roleLabel}</span>
                 </div>
               </div>
             </div>
 
-            {canManage && member.role !== "owner" && (
+            {canManage &&
+              member.role !== "owner" &&
+              (member.role !== "admin" || myRole === "owner") && (
               <button
                 className="opacity-0 group-hover:opacity-100 p-1 text-ink-500 hover:text-red-400 rounded transition-all"
                 title="Remove member"
@@ -95,13 +135,30 @@ export function MemberList({ workspaceId, canManage }: { workspaceId: string; ca
       <ConfirmDialog
         open={Boolean(pendingRemoval)}
         title="Remove member"
-        message={`Remove ${(pendingRemoval?.userId as unknown as PopulatedUser)?.name ?? "this member"} from the workspace? They'll lose access to every shared chat here.`}
-        confirmLabel="Remove"
+        message={`Remove ${(pendingRemoval?.userId && typeof pendingRemoval.userId === "object" ? (pendingRemoval.userId as any).name : null) ?? "this member"} from the workspace? They'll lose access to every shared chat here.`}
+        confirmLabel={removeMember.isPending ? "Removing..." : "Remove"}
         danger
+        confirmDisabled={removeMember.isPending}
         onCancel={() => setPendingRemoval(null)}
         onConfirm={() => {
-          if (pendingRemoval) removeMember.mutate((pendingRemoval.userId as unknown as PopulatedUser)._id);
-          setPendingRemoval(null);
+          if (!pendingRemoval) return;
+          const raw = pendingRemoval.userId;
+          const targetId = (raw && typeof raw === "object" ? (raw as any)._id : raw) || pendingRemoval._id;
+          const targetName =
+            (raw && typeof raw === "object" ? (raw as any).name : null) || "Member";
+          removeMember.mutate(targetId, {
+            onSuccess: () => {
+              addNotification(`${targetName} removed from workspace`, "info");
+              setPendingRemoval(null);
+            },
+            onError: (err: any) => {
+              addNotification(
+                err?.response?.data?.message || err?.message || "Failed to remove member",
+                "error"
+              );
+              setPendingRemoval(null);
+            },
+          });
         }}
       />
     </div>

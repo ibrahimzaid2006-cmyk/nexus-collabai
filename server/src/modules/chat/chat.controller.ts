@@ -1,8 +1,9 @@
 import { Request, Response } from "express";
+import { Types } from "mongoose";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
-import { Chat, Message, Workspace, Branch, ConversationHealth } from "../../models";
+import { Chat, Message, Workspace, Branch, ConversationHealth, User } from "../../models";
 import { assertChatOwnership, assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import { sendMessageAndGenerateReply } from "./chat.service";
 import { getIO } from "../../sockets";
@@ -10,24 +11,29 @@ import { aiRateLimiter } from "../../middleware/rateLimiter";
 
 export const createChatSchema = z.object({
   body: z.object({
-    workspaceId: z.string().min(1),
-    title: z.string().max(120).optional(),
-    model: z.string().optional(),
+    workspaceId: z.string().trim().min(1),
+    title: z.string().trim().min(1, "Chat title cannot be empty").max(120).optional(),
+    model: z.string().trim().min(1).max(60).optional(),
   }),
 });
 
 export const updateChatSchema = z.object({
-  body: z.object({
-    title: z.string().min(1).max(120).optional(),
-    isPinned: z.boolean().optional(),
-    model: z.string().min(1).max(60).optional(),
-  }),
+  body: z
+    .object({
+      title: z.string().trim().min(1, "Chat title cannot be empty").max(120).optional(),
+      isPinned: z.boolean().optional(),
+      model: z.string().trim().min(1).max(60).optional(),
+    })
+    .refine((v) => v.title !== undefined || v.isPinned !== undefined || v.model !== undefined, {
+      message: "At least one field must be provided",
+    }),
 });
 
 export const createMessageSchema = z.object({
   body: z.object({
-    content: z.string().min(1).max(8000),
+    content: z.string().trim().min(1, "Message cannot be empty").max(8000),
     branchId: z.string().nullable().optional(),
+    model: z.string().trim().min(1).max(60).optional(),
     attachments: z
       .array(
         z.object({
@@ -48,7 +54,15 @@ export const createChat = asyncHandler(async (req: Request, res: Response) => {
   const { workspaceId, title, model } = req.body as { workspaceId: string; title?: string; model?: string };
   await assertWorkspaceAccess(workspaceId, req.userId as string);
 
-  const chat = await Chat.create({ workspaceId, createdBy: req.userId, title: title ?? "New chat", model });
+  let resolvedModel = model;
+  if (!resolvedModel) {
+    const userDoc = await User.findById(req.userId).select("preferences.defaultModel").lean();
+    if (userDoc?.preferences?.defaultModel) {
+      resolvedModel = userDoc.preferences.defaultModel;
+    }
+  }
+
+  const chat = await Chat.create({ workspaceId, createdBy: req.userId, title: title ?? "New chat", model: resolvedModel });
   res.status(201).json({ chat });
 });
 
@@ -80,7 +94,16 @@ export const getChat = asyncHandler(async (req: Request, res: Response) => {
 
 export const updateChat = asyncHandler(async (req: Request, res: Response) => {
   await assertChatOwnership(req.params.chatId, req.userId as string);
-  const chat = await Chat.findByIdAndUpdate(req.params.chatId, { $set: req.body }, { new: true });
+  const { title, isPinned, model } = req.body as { title?: string; isPinned?: boolean; model?: string };
+  const updates: { title?: string; isPinned?: boolean; model?: string } = {};
+  if (title !== undefined) updates.title = title;
+  if (isPinned !== undefined) updates.isPinned = isPinned;
+  if (model !== undefined) updates.model = model;
+  const chat = await Chat.findByIdAndUpdate(
+    req.params.chatId,
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
   if (!chat) throw ApiError.notFound("Chat not found");
   res.json({ chat });
 });
@@ -103,11 +126,13 @@ export const listMessages = asyncHandler(async (req: Request, res: Response) => 
     return res.json({ messages });
   }
 
-  // Branch requested: resolve ancestor chain up to the fork point + branch's own messages
+  // Branch requested: validate ID, existence, chat ownership, and privacy
+  if (!Types.ObjectId.isValid(branchId)) {
+    throw ApiError.badRequest("Invalid branch ID");
+  }
   const branch = await Branch.findById(branchId);
   if (!branch || branch.chatId.toString() !== req.params.chatId) {
-    const messages = await Message.find({ chatId: req.params.chatId, branchId }).sort({ createdAt: 1 });
-    return res.json({ messages });
+    throw ApiError.notFound("Branch not found in this chat");
   }
 
   // Private branches are only accessible by their creator
@@ -187,6 +212,19 @@ export const createMessage = asyncHandler(async (req: Request, res: Response) =>
     }[];
     model?: string;
   };
+
+  if (branchId) {
+    if (!Types.ObjectId.isValid(branchId)) {
+      throw ApiError.badRequest("Invalid branch ID");
+    }
+    const branch = await Branch.findById(branchId);
+    if (!branch || branch.chatId.toString() !== req.params.chatId) {
+      throw ApiError.notFound("Branch not found in this chat");
+    }
+    if (branch.visibility === "private" && branch.createdBy.toString() !== req.userId) {
+      throw ApiError.forbidden("This branch is private");
+    }
+  }
 
   const selectedModel = model || chat.model;
   if (model && model !== chat.model) {

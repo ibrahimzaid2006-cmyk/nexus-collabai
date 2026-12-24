@@ -6,8 +6,8 @@ import { User } from "../../models";
 
 export const updateProfileSchema = z.object({
   body: z.object({
-    name: z.string().min(1).max(80).optional(),
-    bio: z.string().max(300).optional(),
+    name: z.string().trim().min(1, "Name cannot be empty").max(80).optional(),
+    bio: z.string().trim().max(300).optional(),
   }),
 });
 

@@ -17,11 +17,18 @@ import { assertWorkspaceAccess } from "../../middleware/workspaceAccess";
 import { listWorkspacesForUser } from "./workspace.service";
 
 export const createWorkspaceSchema = z.object({
-  body: z.object({ name: z.string().min(1).max(80) }),
+  body: z.object({ name: z.string().trim().min(1, "Workspace name is required").max(80) }),
 });
 
 export const updateWorkspaceSchema = z.object({
-  body: z.object({ name: z.string().min(1).max(80) }),
+  body: z
+    .object({
+      name: z.string().trim().min(1, "Workspace name is required").max(80).optional(),
+      description: z.string().trim().max(500).optional(),
+    })
+    .refine((v) => v.name !== undefined || v.description !== undefined, {
+      message: "At least one field (name or description) must be provided",
+    }),
 });
 
 export const createWorkspace = asyncHandler(async (req: Request, res: Response) => {
@@ -47,8 +54,15 @@ export const getWorkspace = asyncHandler(async (req: Request, res: Response) => 
 
 export const updateWorkspace = asyncHandler(async (req: Request, res: Response) => {
   await assertWorkspaceAccess(req.params.workspaceId, req.userId as string, "admin");
-  const { name } = req.body as { name: string };
-  const workspace = await Workspace.findByIdAndUpdate(req.params.workspaceId, { $set: { name } }, { new: true });
+  const { name, description } = req.body as { name?: string; description?: string };
+  const updates: { name?: string; description?: string } = {};
+  if (name !== undefined) updates.name = name;
+  if (description !== undefined) updates.description = description;
+  const workspace = await Workspace.findByIdAndUpdate(
+    req.params.workspaceId,
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
   if (!workspace) throw ApiError.notFound("Workspace not found");
   res.json({ workspace });
 });

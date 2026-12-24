@@ -12,7 +12,33 @@ const COOKIE_OPTIONS = {
   secure: env.isProd,
   sameSite: env.isProd ? ("none" as const) : ("lax" as const),
   maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: "/",
 };
+
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: env.isProd,
+  sameSite: env.isProd ? ("none" as const) : ("lax" as const),
+  path: "/",
+};
+
+function serializeSessionUser(user: {
+  _id: unknown;
+  name: string;
+  email: string;
+  profileImage?: string;
+  bio?: string;
+  preferences?: unknown;
+}) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    profileImage: user.profileImage,
+    bio: user.bio,
+    preferences: user.preferences,
+  };
+}
 
 export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
   const { idToken } = req.body as { idToken?: string };
@@ -22,20 +48,22 @@ export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
   const token = signSessionToken({ userId: user._id.toString() });
 
   res.cookie(SESSION_COOKIE_NAME, token, COOKIE_OPTIONS);
-  res.status(200).json({
-    user: { id: user._id, name: user.name, email: user.email, profileImage: user.profileImage },
-  });
+  res.status(200).json({ user: serializeSessionUser(user) });
 });
 
 export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  res.clearCookie(SESSION_COOKIE_NAME, COOKIE_OPTIONS);
+  // Clear across path / with immediate expiration
+  res.clearCookie(SESSION_COOKIE_NAME, CLEAR_COOKIE_OPTIONS);
+  res.cookie(SESSION_COOKIE_NAME, "", {
+    ...CLEAR_COOKIE_OPTIONS,
+    expires: new Date(0),
+    maxAge: 0,
+  });
   res.status(200).json({ message: "Logged out" });
 });
 
 export const getCurrentUser = asyncHandler(async (req: Request, res: Response) => {
   const user = await User.findById(req.userId);
   if (!user) throw ApiError.unauthorized("Session user no longer exists");
-  res.status(200).json({
-    user: { id: user._id, name: user.name, email: user.email, profileImage: user.profileImage },
-  });
+  res.status(200).json({ user: serializeSessionUser(user) });
 });

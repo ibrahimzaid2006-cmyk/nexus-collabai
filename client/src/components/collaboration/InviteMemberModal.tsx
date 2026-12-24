@@ -40,14 +40,22 @@ export function InviteMemberModal({
   const createInvitation = useCreateInvitation(workspaceId);
   const createLinkInvitation = useCreateLinkInvitation(workspaceId);
   const { data: members } = useWorkspaceMembers(workspaceId);
-  const { data: pendingInvitations } = useWorkspaceInvitations(workspaceId);
+  const { data: pendingInvitations } = useWorkspaceInvitations(workspaceId, { enabled: open });
   const revokeInvitation = useRevokeInvitation(workspaceId);
 
+  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
   const handleEmailInvite = async () => {
-    if (!email.trim()) return;
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    if (!isValidEmail(trimmed)) {
+      addNotification("Please enter a valid email address", "error");
+      return;
+    }
     try {
-      const url = await createInvitation.mutateAsync({ email: email.trim(), role });
+      const url = await createInvitation.mutateAsync({ email: trimmed, role });
       setInviteUrl(url);
+      addNotification(`Invitation created for ${trimmed}`, "success");
     } catch (err: any) {
       addNotification(
         err?.response?.data?.message || err?.message || "Failed to create invitation",
@@ -57,10 +65,16 @@ export function InviteMemberModal({
   };
 
   const handleLinkInvite = async () => {
-    if (!email.trim()) return;
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    if (!isValidEmail(trimmed)) {
+      addNotification("Please enter a valid email address", "error");
+      return;
+    }
     try {
-      const url = await createLinkInvitation.mutateAsync({ email: email.trim(), role });
+      const url = await createLinkInvitation.mutateAsync({ email: trimmed, role });
       setInviteUrl(url);
+      addNotification(`Invitation link generated for ${trimmed}`, "success");
     } catch (err: any) {
       addNotification(
         err?.response?.data?.message || err?.message || "Failed to generate invitation link",
@@ -210,10 +224,18 @@ export function InviteMemberModal({
               <p className="text-xs font-medium text-ink-400 mb-2">Members in workspace</p>
               <div className="flex -space-x-2 overflow-hidden">
                 {members.slice(0, 5).map((member) => {
-                  const user = member.userId as unknown as PopulatedUser;
+                  const rawUser = member.userId;
+                  const user: PopulatedUser =
+                    rawUser && typeof rawUser === "object"
+                      ? (rawUser as unknown as PopulatedUser)
+                      : {
+                          _id: typeof rawUser === "string" ? rawUser : member._id,
+                          name: "Deactivated User",
+                          email: "",
+                        };
                   return (
                     <div key={member._id} className="inline-block h-8 w-8 rounded-full ring-2 ring-[#0c1017]">
-                      <Avatar name={user.name} src={user.profileImage} size={32} />
+                      <Avatar name={user.name || "User"} src={user.profileImage} size={32} />
                     </div>
                   );
                 })}
@@ -233,10 +255,15 @@ export function InviteMemberModal({
             <span className="flex-1 truncate text-xs text-ink-300">{inviteUrl}</span>
             <button
               className="btn-ghost !px-1.5"
-              onClick={() => {
-                navigator.clipboard.writeText(inviteUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(inviteUrl);
+                  setCopied(true);
+                  addNotification("Invitation link copied", "success");
+                  setTimeout(() => setCopied(false), 1500);
+                } catch {
+                  addNotification("Could not copy link automatically. Please copy it manually.", "error");
+                }
               }}
             >
               {copied ? <Check className="h-4 w-4 text-branch" /> : <Copy className="h-4 w-4" />}

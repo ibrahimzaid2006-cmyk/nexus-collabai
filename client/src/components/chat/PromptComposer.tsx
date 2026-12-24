@@ -24,7 +24,7 @@ export function PromptComposer({
   initialText,
   onTextChange,
 }: {
-  onSend: (content: string, attachments: MessageAttachment[]) => void;
+  onSend: (content: string, attachments: MessageAttachment[]) => void | Promise<boolean | void>;
   onType?: () => void;
   sending: boolean;
   selectedModel?: string;
@@ -42,6 +42,7 @@ export function PromptComposer({
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const modelPickerRef = useRef<HTMLDivElement>(null);
   const currentRefineRequestRef = useRef<number>(0);
+  const isRefiningRef = useRef(false);
   const addNotification = useUIStore((s) => s.addNotification);
 
   useEffect(() => {
@@ -237,7 +238,7 @@ export function PromptComposer({
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
     const promptToSend = trimmed || (attachments.length > 0 ? "Please summarize and analyze the attached document(s)." : "");
@@ -245,16 +246,29 @@ export function PromptComposer({
     if (isListeningRef.current || recognitionRef.current) {
       stopListening(true);
     }
-    onSend(promptToSend, attachments);
-    setText("");
-    baseTextRef.current = "";
-    setAttachments([]);
-    setRefinedPreview(null);
+    try {
+      const result = await onSend(promptToSend, attachments);
+      if (result === false) return;
+      setText("");
+      baseTextRef.current = "";
+      onTextChange?.("");
+      setAttachments([]);
+      setRefinedPreview(null);
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+    } catch {
+      // Preserve draft text & attachments so user can retry cleanly
+    }
   };
 
   const handleFilesUpload = async (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const filesArray = Array.from(fileList);
+
+    // Validate file count (backend /api/uploads/files limit is 10)
+    if (filesArray.length > 10) {
+      addNotification("You can upload up to 10 files at a time.", "error");
+      return;
+    }
 
     // Validate file sizes (limit 25MB per file)
     const MAX_SIZE = 25 * 1024 * 1024;
@@ -276,7 +290,7 @@ export function PromptComposer({
       }
     } catch (err: any) {
       console.error("Upload failed", err);
-      const msg = err?.response?.data?.message || err?.message || "Failed to upload file(s)";
+      const msg = err?.message || "Failed to upload file(s)";
       addNotification(msg, "error");
     } finally {
       setIsUploading(false);
@@ -286,7 +300,8 @@ export function PromptComposer({
   };
 
   const handleRefine = async () => {
-    if (!text.trim() || enhance.isPending) return;
+    if (!text.trim() || enhance.isPending || isRefiningRef.current) return;
+    isRefiningRef.current = true;
     const currentPrompt = text.trim();
     const requestId = ++currentRefineRequestRef.current;
     setRefineError(null);
@@ -304,6 +319,8 @@ export function PromptComposer({
       if (requestId === currentRefineRequestRef.current) {
         setRefineError(err?.message || "Failed to refine prompt. Your original prompt was preserved.");
       }
+    } finally {
+      isRefiningRef.current = false;
     }
   };
 
@@ -323,9 +340,17 @@ export function PromptComposer({
     }, 0);
   };
 
+  const hasImageAttachments = attachments.some((a) => a.mimeType?.startsWith("image/"));
+  const imageUnsupportedByModel = hasImageAttachments && selectedModel === "openai/gpt-oss-20b";
+
   return (
     <form onSubmit={handleSubmit} className="border-t border-white/[0.08] bg-[#080b11]/90 p-3 backdrop-blur-xl md:p-4">
       <div className="mx-auto max-w-3xl">
+        {imageUnsupportedByModel && (
+          <div className="mb-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
+            GPT OSS 20B does not support image attachments — switch to Gemini 3.6 Flash to send images.
+          </div>
+        )}
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2 items-center">
             {attachments.map((a, idx) => {
@@ -430,6 +455,7 @@ export function PromptComposer({
             value={text}
             onChange={(e) => {
               setText(e.target.value);
+              onTextChange?.(e.target.value);
               if (isListeningRef.current) {
                 stopListening();
               }
@@ -577,7 +603,7 @@ export function PromptComposer({
               <button
                 type="submit"
                 className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(99,102,241,0.6)] transition-all disabled:opacity-40"
-                disabled={sending || isUploading || (!text.trim() && attachments.length === 0)}
+                disabled={sending || isUploading || imageUnsupportedByModel || (!text.trim() && attachments.length === 0)}
               >
                 {sending || isUploading ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Send className="h-3.5 w-3.5" />}
                 <span>Send</span>

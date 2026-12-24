@@ -315,7 +315,8 @@ export function retrieveRelevantChunks(
         // Body terms matching
         let termMatchCount = 0;
         for (const term of queryTerms) {
-          const occurrences = (chunkLower.match(new RegExp(`\\b${term}\\b`, "g")) || []).length;
+          const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const occurrences = (chunkLower.match(new RegExp(`\\b${escaped}\\b`, "g")) || []).length;
           if (occurrences > 0) {
             termMatchCount++;
             score += Math.min(occurrences * 2, 6);

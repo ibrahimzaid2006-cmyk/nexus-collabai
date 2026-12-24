@@ -40,8 +40,13 @@ export function WorkspaceSettings({ workspaceId, canManage, isOwner }: Props) {
 
   const handleSave = async () => {
     if (!canManage) return;
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      addNotification("Workspace name cannot be empty", "error");
+      return;
+    }
     try {
-      await updateWorkspace.mutateAsync({ name, description });
+      await updateWorkspace.mutateAsync({ name: trimmedName, description: description.trim() });
       await updateContext.mutateAsync({ instructions, knowledgeBase });
       addNotification("Workspace settings saved successfully", "success");
     } catch (err: any) {
@@ -107,11 +112,11 @@ export function WorkspaceSettings({ workspaceId, canManage, isOwner }: Props) {
       {canManage && (
         <div className="flex justify-end">
           <button 
-            className="btn-primary" 
+            className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed" 
             onClick={handleSave} 
-            disabled={updateWorkspace.isPending || updateContext.isPending}
+            disabled={!name.trim() || updateWorkspace.isPending || updateContext.isPending}
           >
-            Save Changes
+            {updateWorkspace.isPending || updateContext.isPending ? "Saving..." : "Save Changes"}
           </button>
         </div>
       )}
@@ -130,15 +135,18 @@ export function WorkspaceSettings({ workspaceId, canManage, isOwner }: Props) {
         open={showDelete}
         title="Delete Workspace"
         message="Are you sure? This cannot be undone. All chats and files will be lost."
-        confirmLabel="Delete"
+        confirmLabel={deleteWorkspace.isPending ? "Deleting..." : "Delete"}
         danger
+        confirmDisabled={deleteWorkspace.isPending}
         onCancel={() => setShowDelete(false)}
         onConfirm={async () => {
           try {
             await deleteWorkspace.mutateAsync(workspaceId);
+            setShowDelete(false);
             addNotification("Workspace deleted successfully", "info");
             navigate("/dashboard");
           } catch (err: any) {
+            setShowDelete(false);
             addNotification(
               err?.response?.data?.message || err?.message || "Failed to delete workspace",
               "error"

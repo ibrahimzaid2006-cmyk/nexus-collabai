@@ -90,18 +90,23 @@ export function LibraryPage() {
   // Feedback notifications
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [brokenImageIds, setBrokenImageIds] = useState<Set<string>>(new Set());
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleCopyPrompt = (e: React.MouseEvent, text: string, id: string) => {
+  const handleCopyPrompt = async (e: React.MouseEvent, text: string, id: string) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-    showToast("Prompt copied to clipboard");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+      showToast("Prompt copied to clipboard");
+    } catch {
+      showToast("Could not copy prompt to clipboard");
+    }
   };
 
   const handleDownload = async (e: React.MouseEvent, img: SavedImage) => {
@@ -145,7 +150,7 @@ export function LibraryPage() {
       setGeneratedResult(data.imageUrl);
       refetchSaved();
     } catch (err: any) {
-      setGenError(err.response?.data?.message || "Failed to generate image");
+      setGenError(err?.message || "Failed to generate image");
     } finally {
       setGenLoading(false);
     }
@@ -307,12 +312,22 @@ export function LibraryPage() {
                   >
                     {/* Thumbnail Viewport */}
                     <div className="relative aspect-square w-full overflow-hidden bg-black/40 flex items-center justify-center">
-                      <img
-                        src={image.url}
-                        alt={image.prompt}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                      />
+                      {brokenImageIds.has(image._id) ? (
+                        <div className="flex flex-col items-center justify-center gap-1.5 text-ink-500 p-4 text-center">
+                          <ImageIcon className="h-8 w-8 opacity-40" />
+                          <span className="text-[11px]">Image unavailable</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={image.url}
+                          alt={image.prompt}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          loading="lazy"
+                          onError={() =>
+                            setBrokenImageIds((prev) => new Set(prev).add(image._id))
+                          }
+                        />
+                      )}
 
                       {/* Top Badges */}
                       <div className="absolute top-2 left-2 flex items-center gap-1.5">

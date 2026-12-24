@@ -41,7 +41,7 @@ export function CreateBranchDialog({
       onCreated?.(branch._id);
     } catch (err: any) {
       console.error("Failed to create branch:", err);
-      setError(err?.response?.data?.message || err?.message || "Failed to create branch. Please try again.");
+      setError(err?.message || "Failed to create branch. Please try again.");
     }
   };
 

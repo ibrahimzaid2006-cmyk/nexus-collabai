@@ -24,11 +24,14 @@ export function SearchPage() {
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
 
-  // Sync state if URL search param changes (e.g. navigation or TopBar search)
+  // Sync state only when URL search param changes externally (e.g. TopBar search)
   useEffect(() => {
     const urlQ = searchParams.get("q") ?? "";
-    setQuery(urlQ);
-    setDebouncedQuery(urlQ);
+    if (urlQ !== debouncedQuery) {
+      setQuery(urlQ);
+      setDebouncedQuery(urlQ);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   // Debounce API calls and sync URL param

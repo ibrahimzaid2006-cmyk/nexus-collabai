@@ -19,7 +19,7 @@ export function TeamChatComposer({
   sending,
   disabled,
 }: {
-  onSend: (content: string, attachments: MessageAttachment[], askAi?: boolean) => void;
+  onSend: (content: string, attachments: MessageAttachment[], askAi?: boolean) => Promise<boolean> | boolean | void;
   onType?: () => void;
   sending: boolean;
   disabled?: boolean;
@@ -186,7 +186,7 @@ export function TeamChatComposer({
     }
   };
 
-  const handleSubmit = (e?: FormEvent) => {
+  const handleSubmit = async (e?: FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || sending || disabled) return;
@@ -196,7 +196,9 @@ export function TeamChatComposer({
     }
 
     const mentionsNexus = /(?:^|\s)@Nexus(?:\s|$)/i.test(trimmed);
-    onSend(trimmed, attachments, mentionsNexus);
+    const contentToSend = trimmed || (attachments.length > 0 ? `Shared ${attachments.length === 1 ? "attachment" : "attachments"}` : "");
+    const result = await onSend(contentToSend, attachments, mentionsNexus);
+    if (result === false) return;
 
     setText("");
     baseTextRef.current = "";
@@ -247,7 +249,7 @@ export function TeamChatComposer({
       }
     } catch (err: any) {
       console.error("Upload failed", err);
-      const msg = err?.response?.data?.message || err?.message || "Failed to upload file(s)";
+      const msg = err?.message || "Failed to upload file(s)";
       addNotification(msg, "error");
     } finally {
       setIsUploading(false);

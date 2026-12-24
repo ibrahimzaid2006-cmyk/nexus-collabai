@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, Copy, Check, Sparkles, FileText, CheckCircle2, AlertCircle, ArrowRightLeft, Target } from "lucide-react";
 import { OptimizationSummary } from "@/types";
+import { useUIStore } from "@/store/uiStore";
 
 interface OptimizationModalProps {
   open: boolean;
@@ -10,10 +11,11 @@ interface OptimizationModalProps {
 
 export function OptimizationModal({ open, onClose, summary }: OptimizationModalProps) {
   const [copied, setCopied] = useState(false);
+  const addNotification = useUIStore((s) => s.addNotification);
 
   if (!open || !summary) return null;
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     const textParts: string[] = [];
     textParts.push(`# Conversation Optimization Summary\n`);
     if (summary.goal) {
@@ -35,9 +37,13 @@ export function OptimizationModal({ open, onClose, summary }: OptimizationModalP
       textParts.push(`## Requirements\n${summary.importantRequirements.map((r) => `- ${r}`).join("\n")}\n`);
     }
 
-    navigator.clipboard.writeText(textParts.join("\n"));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(textParts.join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      addNotification("Could not copy summary to clipboard.", "error");
+    }
   };
 
   return (

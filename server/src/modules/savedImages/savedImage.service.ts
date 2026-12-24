@@ -124,16 +124,31 @@ export async function listSavedImages(params: {
   const query: any = {};
 
   if (workspaceId) {
-    query.workspaceId = new Types.ObjectId(workspaceId);
+    if (!Types.ObjectId.isValid(workspaceId)) {
+      throw ApiError.badRequest("Invalid workspace ID");
+    }
+    // Include this workspace's images plus the current user's own global (workspaceId: null) images
+    // (e.g., images saved directly from /tools without a workspaceId route param).
+    query.$and = [
+      {
+        $or: [
+          { workspaceId: new Types.ObjectId(workspaceId) },
+          { userId: new Types.ObjectId(userId), workspaceId: null },
+        ],
+      },
+    ];
   } else {
-    // If no workspace specified, fetch all images saved by this user
     query.userId = new Types.ObjectId(userId);
   }
 
   if (search && search.trim()) {
     const escaped = search.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
     const searchRegex = new RegExp(escaped, "i");
-    query.$or = [{ prompt: searchRegex }, { title: searchRegex }];
+    if (query.$and) {
+      query.$and.push({ $or: [{ prompt: searchRegex }, { title: searchRegex }] });
+    } else {
+      query.$or = [{ prompt: searchRegex }, { title: searchRegex }];
+    }
   }
 
   const skip = (Math.max(1, page) - 1) * limit;
@@ -158,6 +173,9 @@ export async function listSavedImages(params: {
  * Deletes a saved image from the user's library and Cloudinary
  */
 export async function deleteSavedImage(imageId: string, userId: string): Promise<boolean> {
+  if (!Types.ObjectId.isValid(imageId)) {
+    throw ApiError.badRequest("Invalid image ID");
+  }
   const image = await SavedImage.findById(imageId);
   if (!image) {
     throw ApiError.notFound("Saved image not found");
@@ -194,15 +212,22 @@ export async function deleteSavedImage(imageId: string, userId: string): Promise
  * Gets a single saved image by ID
  */
 export async function getSavedImageById(imageId: string, userId: string) {
+  if (!Types.ObjectId.isValid(imageId)) {
+    throw ApiError.badRequest("Invalid image ID");
+  }
   const image = await SavedImage.findById(imageId).lean();
   if (!image) throw ApiError.notFound("Saved image not found");
 
-  if (image.userId.toString() !== userId && image.workspaceId) {
-    const membership = await WorkspaceMember.findOne({
-      workspaceId: image.workspaceId,
-      userId,
-    });
-    if (!membership) {
+  if (image.userId.toString() !== userId) {
+    if (image.workspaceId) {
+      const membership = await WorkspaceMember.findOne({
+        workspaceId: image.workspaceId,
+        userId,
+      });
+      if (!membership) {
+        throw ApiError.forbidden("Access denied to this image");
+      }
+    } else {
       throw ApiError.forbidden("Access denied to this image");
     }
   }

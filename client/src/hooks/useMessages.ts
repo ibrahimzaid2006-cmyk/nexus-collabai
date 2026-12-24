@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
-import { getSocket } from "@/services/socket";
+import { getSocket, joinChatRoom, leaveChatRoom } from "@/services/socket";
 import { Message, MessageAttachment } from "@/types";
 
 export function useMessages(chatId?: string, branchId?: string | null) {
@@ -21,9 +21,10 @@ export function useMessages(chatId?: string, branchId?: string | null) {
   });
 
   useEffect(() => {
+    setTypingUserIds([]);
     if (!chatId) return;
     const socket = getSocket();
-    socket.emit("chat:join", chatId);
+    joinChatRoom(chatId);
 
     const onNewMessage = ({ message }: { message: Message }) => {
       if (message.chatId !== chatId) return;
@@ -35,17 +36,21 @@ export function useMessages(chatId?: string, branchId?: string | null) {
       });
     };
 
-    const onTypingStart = ({ userId }: { userId: string }) =>
+    const onTypingStart = ({ userId, chatId: eventChatId }: { userId: string; chatId?: string }) => {
+      if (eventChatId && eventChatId !== chatId) return;
       setTypingUserIds((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
-    const onTypingStop = ({ userId }: { userId: string }) =>
+    };
+    const onTypingStop = ({ userId, chatId: eventChatId }: { userId: string; chatId?: string }) => {
+      if (eventChatId && eventChatId !== chatId) return;
       setTypingUserIds((prev) => prev.filter((id) => id !== userId));
+    };
 
     socket.on("message:new", onNewMessage);
     socket.on("typing:start", onTypingStart);
     socket.on("typing:stop", onTypingStop);
 
     return () => {
-      socket.emit("chat:leave", chatId);
+      leaveChatRoom(chatId);
       socket.off("message:new", onNewMessage);
       socket.off("typing:start", onTypingStart);
       socket.off("typing:stop", onTypingStop);
@@ -56,8 +61,11 @@ export function useMessages(chatId?: string, branchId?: string | null) {
   return { ...query, typingUserIds };
 }
 
+import { useUIStore } from "@/store/uiStore";
+
 export function useSendMessage(chatId: string, branchId: string | null) {
   const queryClient = useQueryClient();
+  const addNotification = useUIStore((s) => s.addNotification);
   return useMutation({
     mutationFn: async ({
       content,
@@ -79,6 +87,12 @@ export function useSendMessage(chatId: string, branchId: string | null) {
       queryClient.invalidateQueries({ queryKey: ["chats", "detail", chatId] });
       queryClient.invalidateQueries({ queryKey: ["chats"] });
     },
+    onError: (err: any) => {
+      addNotification(
+        err?.message || "Failed to send message. Please try again.",
+        "error"
+      );
+    },
   });
 }
 
@@ -98,8 +112,12 @@ export function useTypingIndicator(chatId?: string) {
   };
 
   useEffect(() => () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-  }, []);
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+      if (chatId) getSocket().emit("typing:stop", { chatId });
+    }
+  }, [chatId]);
 
   return { notifyTyping };
 }

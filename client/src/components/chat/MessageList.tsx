@@ -33,6 +33,7 @@ export function MessageList({
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const isScrolledUpRef = useRef(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
   const scrollToBottom = () => {
@@ -40,8 +41,10 @@ export function MessageList({
   };
 
   useEffect(() => {
-    // Auto-scroll when new messages arrive if we were already at the bottom
-    scrollToBottom();
+    // Auto-scroll when new messages arrive only if the user is already near the bottom
+    if (!isScrolledUpRef.current) {
+      scrollToBottom();
+    }
   }, [messages.length]);
 
   const handleScroll = () => {
@@ -49,6 +52,7 @@ export function MessageList({
     const { scrollTop, scrollHeight, clientHeight } = listRef.current;
     // Show button if scrolled up more than 200px
     const isScrolledUp = scrollHeight - scrollTop - clientHeight > 200;
+    isScrolledUpRef.current = isScrolledUp;
     setShowScrollToBottom(isScrolledUp);
   };
 

@@ -32,9 +32,10 @@ export interface Workspace {
 export interface WorkspaceMember {
   _id: string;
   workspaceId: string;
-  userId: User | string;
+  userId: User | { _id: string; name: string; email: string; profileImage?: string; isDeactivated?: boolean } | string | null;
   role: WorkspaceRole;
   joinedAt: string;
+  isOrphaned?: boolean;
 }
 
 export interface Chat {
@@ -90,6 +91,7 @@ export interface Branch {
   forkMessageId: string;
   createdBy: string;
   name: string;
+  description?: string;
   visibility: BranchVisibility;
   createdAt: string;
 }

@@ -13,7 +13,7 @@ export const listTeamMessagesSchema = z.object({
 
 export const createTeamMessageSchema = z.object({
   body: z.object({
-    content: z.string().min(1).max(8000),
+    content: z.string().trim().min(1, "Message cannot be empty").max(8000),
     attachments: z
       .array(
         z.object({

@@ -20,10 +20,12 @@ export function useBranchTree(chatId?: string) {
   useEffect(() => {
     if (!chatId) return;
     const socket = getSocket();
-    const onBranchCreated = () => queryClient.invalidateQueries({ queryKey });
-    socket.on("branch:created", onBranchCreated);
+    const invalidate = () => queryClient.invalidateQueries({ queryKey: ["branches", chatId] });
+    socket.on("branch:created", invalidate);
+    socket.on("branch:deleted", invalidate);
     return () => {
-      socket.off("branch:created", onBranchCreated);
+      socket.off("branch:created", invalidate);
+      socket.off("branch:deleted", invalidate);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
@@ -34,7 +36,12 @@ export function useBranchTree(chatId?: string) {
 export function useCreateBranch(chatId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { forkMessageId: string; name: string; visibility: "private" | "shared" }) => {
+    mutationFn: async (params: {
+      forkMessageId: string;
+      name: string;
+      description?: string;
+      visibility: "private" | "shared";
+    }) => {
       const { data } = await api.post<{ branch: Branch }>(`/api/chats/${chatId}/branches`, params);
       return data.branch;
     },

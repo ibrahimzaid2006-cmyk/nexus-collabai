@@ -23,6 +23,7 @@ export function useChat(chatId?: string) {
       return data.chat;
     },
     enabled: Boolean(chatId),
+    retry: false,
   });
 }
 

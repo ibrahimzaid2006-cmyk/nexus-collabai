@@ -9,6 +9,7 @@ export interface IBranch extends Document {
   forkMessageId: Types.ObjectId;
   createdBy: Types.ObjectId;
   name: string;
+  description?: string;
   visibility: BranchVisibility;
   createdAt: Date;
 }
@@ -19,6 +20,7 @@ const branchSchema = new Schema<IBranch>({
   forkMessageId: { type: Schema.Types.ObjectId, ref: "Message", required: true },
   createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
   name: { type: String, required: true, trim: true },
+  description: { type: String, default: "", trim: true, maxlength: 500 },
   visibility: { type: String, enum: ["private", "shared"], default: "private" },
   createdAt: { type: Date, default: () => new Date() },
 });

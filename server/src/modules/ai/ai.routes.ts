@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
 import { validate } from "../../utils/validate";
-import { aiRateLimiter } from "../../middleware/rateLimiter";
+import { aiRateLimiter, imageRateLimiter } from "../../middleware/rateLimiter";
 import {
   aiChatHandler,
   aiChatSchema,
@@ -30,7 +30,7 @@ router.use(requireAuth, aiRateLimiter);
 
 router.post("/chat", validate(aiChatSchema), aiChatHandler);
 router.post("/enhance-prompt", validate(enhancePromptSchema), enhancePromptHandler);
-router.post("/generate-image", validate(generateImageSchema), generateImageHandler);
+router.post("/generate-image", validate(generateImageSchema), imageRateLimiter, generateImageHandler);
 router.post("/web-search", validate(webSearchSchema), webSearchHandler);
 router.post("/run-code", validate(runCodeSchema), runCodeHandler);
 

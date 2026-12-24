@@ -125,17 +125,17 @@ export function Sidebar() {
               className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90 transition-opacity text-left outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded-lg p-0.5"
             >
               <Avatar
-                name={user?.name ?? "Mohammed Ibrahim"}
+                name={user?.name ?? "User"}
                 src={user?.profileImage}
                 size={34}
                 className="ring-2 ring-indigo-500/30 shrink-0"
               />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-white truncate tracking-tight">
-                  {user?.name || "Mohammed Ibrahim"}
+                  {user?.name || "User"}
                 </div>
                 <div className="text-[11px] text-ink-500 truncate">
-                  {user?.email || "ibrahim@example.com"}
+                  {user?.email || ""}
                 </div>
               </div>
             </button>
@@ -408,11 +408,18 @@ export function Sidebar() {
           ) : (
             <div className="p-3 border-t border-white/[0.06] bg-[#090d14]/90 shrink-0">
               <button
-                onClick={() => logout.mutate()}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-rose-400/90 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/40 border border-rose-900/30 rounded-xl transition-all shadow-sm"
+                onClick={() => logout.mutate(undefined)}
+                disabled={logout.isPending}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-rose-400/90 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/40 border border-rose-900/30 rounded-xl transition-all shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span>Sign Out</span>
+                <span>
+                  {logout.isPending
+                    ? "Signing out..."
+                    : logout.isError
+                      ? "Retry Sign Out"
+                      : "Sign Out"}
+                </span>
               </button>
             </div>
           )}

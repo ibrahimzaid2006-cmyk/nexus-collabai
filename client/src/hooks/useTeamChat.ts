@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
-import { getSocket } from "@/services/socket";
+import { getSocket, joinWorkspaceRoom, leaveWorkspaceRoom } from "@/services/socket";
 import { TeamMessage, MessageAttachment } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 
 export function useTeamChat(workspaceId?: string) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
-  const queryKey = ["team-messages", workspaceId];
+  const queryKey = useMemo(() => ["team-messages", workspaceId], [workspaceId]);
 
   const [typingUsers, setTypingUsers] = useState<Map<string, string>>(new Map()); // userId -> userName
   const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-  const [isConnected, setIsConnected] = useState(true);
+  const [isConnected, setIsConnected] = useState(() => getSocket().connected);
 
   // Fetch initial batch of messages
   const query = useQuery({
@@ -77,29 +77,28 @@ export function useTeamChat(workspaceId?: string) {
 
   // Socket.IO real-time event listeners
   useEffect(() => {
+    setTypingUsers(new Map());
+    setIsAiGenerating(false);
+    setAiError(null);
     if (!workspaceId) return;
 
     const socket = getSocket();
+    setIsConnected(socket.connected);
 
-    const joinRoom = () => {
-      setIsConnected(true);
-      socket.emit("workspace:join", workspaceId);
-    };
-
-    if (socket.connected) {
-      joinRoom();
-    } else {
-      socket.connect();
-    }
+    let active = true;
+    let aiErrTimer: ReturnType<typeof setTimeout> | null = null;
 
     const onConnect = () => {
-      joinRoom();
+      if (!active) return;
+      setIsConnected(true);
       // Refetch latest messages on reconnect to bridge any offline gap
       queryClient.invalidateQueries({ queryKey });
     };
 
     const onDisconnect = () => {
+      if (!active) return;
       setIsConnected(false);
+      setTypingUsers(new Map());
     };
 
     const onNewMessage = ({ message }: { message: TeamMessage }) => {
@@ -173,7 +172,8 @@ export function useTeamChat(workspaceId?: string) {
       if (eventWsId === workspaceId) {
         setIsAiGenerating(false);
         setAiError(error);
-        setTimeout(() => setAiError(null), 6000);
+        if (aiErrTimer) clearTimeout(aiErrTimer);
+        aiErrTimer = setTimeout(() => setAiError(null), 6000);
       }
     };
 
@@ -185,8 +185,11 @@ export function useTeamChat(workspaceId?: string) {
     socket.on("team:ai:start", onAiStart);
     socket.on("team:ai:complete", onAiComplete);
     socket.on("team:ai:error", onAiError);
+    joinWorkspaceRoom(workspaceId);
 
     return () => {
+      active = false;
+      if (aiErrTimer) clearTimeout(aiErrTimer);
       socket.emit("team:typing:stop", { workspaceId });
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
@@ -196,6 +199,7 @@ export function useTeamChat(workspaceId?: string) {
       socket.off("team:ai:start", onAiStart);
       socket.off("team:ai:complete", onAiComplete);
       socket.off("team:ai:error", onAiError);
+      leaveWorkspaceRoom(workspaceId);
     };
   }, [workspaceId, queryClient, queryKey, currentUser?.id]);
 

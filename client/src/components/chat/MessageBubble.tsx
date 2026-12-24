@@ -50,10 +50,14 @@ export function MessageBubble({
   const isUser = message.role === "user";
   const isSystem = message.role === "system";
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(message.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable or denied
+    }
   };
 
   if (isSystem) {

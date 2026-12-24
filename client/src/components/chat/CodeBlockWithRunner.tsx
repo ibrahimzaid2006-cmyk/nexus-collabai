@@ -21,10 +21,14 @@ export function CodeBlockWithRunner({ language = "typescript", code }: CodeBlock
   const normalizedLang = language.toLowerCase();
   const isRunnable = ["javascript", "typescript", "js", "ts", "python", "py"].includes(normalizedLang);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(cleanCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(cleanCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable or denied
+    }
   };
 
   const handleRunCode = async () => {
@@ -49,7 +53,7 @@ export function CodeBlockWithRunner({ language = "typescript", code }: CodeBlock
     } catch (err: any) {
       setExecutionOutput({
         output: "",
-        error: err.response?.data?.error || err.response?.data?.message || "Execution request failed",
+        error: err?.message || "Execution request failed",
         executionTimeMs: 0,
         success: false,
       });
@@ -86,7 +90,7 @@ export function CodeBlockWithRunner({ language = "typescript", code }: CodeBlock
               onClick={handleRunCode}
               disabled={isRunning}
               className="flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:border-cyan-400/60 hover:bg-cyan-900/50 shadow-[0_0_10px_rgba(6,182,212,0.2)] transition-all disabled:opacity-50"
-              title="Execute in isolated sandbox"
+              title="Run code (3s timeout)"
             >
               {isRunning ? <Loader2 className="h-3 w-3 animate-spin text-cyan-400" /> : <Play className="h-3 w-3 fill-cyan-400 text-cyan-400" />}
               <span>{isRunning ? "Running..." : "Run Code"}</span>
@@ -130,8 +134,12 @@ export function CodeBlockWithRunner({ language = "typescript", code }: CodeBlock
               <span className="text-[11px] text-ink-500 font-mono">stdout</span>
             </div>
             <button
-              onClick={() => {
-                navigator.clipboard.writeText(executionOutput.output || executionOutput.error || "");
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(executionOutput.output || executionOutput.error || "");
+                } catch {
+                  // Clipboard API unavailable or denied
+                }
               }}
               className="text-ink-500 hover:text-ink-200 p-1 rounded transition-colors"
               title="Copy output"
@@ -140,15 +148,16 @@ export function CodeBlockWithRunner({ language = "typescript", code }: CodeBlock
             </button>
           </div>
 
-          <div className="rounded-lg border border-white/[0.04] bg-[#04060a] p-2.5 font-mono text-[11px] leading-relaxed text-ink-200 select-text">
-            {executionOutput.success ? (
-              <p className="text-ink-100">
+          <div className="rounded-lg border border-white/[0.04] bg-[#04060a] p-2.5 font-mono text-[11px] leading-relaxed text-ink-200 select-text max-h-60 overflow-y-auto">
+            {executionOutput.output && (
+              <pre className="whitespace-pre-wrap break-words font-mono text-ink-100 m-0">
                 <span className="text-cyan-400">&gt;&gt;&gt;</span> {executionOutput.output}
-              </p>
-            ) : (
-              <p className="text-red-400">
-                <span className="text-red-500">&gt;&gt;&gt;</span> {executionOutput.error || executionOutput.output}
-              </p>
+              </pre>
+            )}
+            {executionOutput.error && (
+              <pre className="whitespace-pre-wrap break-words font-mono text-red-400 m-0 mt-1">
+                <span className="text-red-500">&gt;&gt;&gt;</span> {executionOutput.error}
+              </pre>
             )}
           </div>
         </div>

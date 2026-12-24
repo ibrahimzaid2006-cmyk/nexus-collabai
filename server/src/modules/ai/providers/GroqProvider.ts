@@ -1,5 +1,6 @@
 import Groq from "groq-sdk";
 import { env } from "../../../config/env";
+import { logger } from "../../../config/logger";
 import { ApiError } from "../../../utils/ApiError";
 import { AIOptions, AIProvider, AIResponse, ChatMessage } from "./AIProvider";
 import { withRetry } from "../utils/retry";
@@ -17,7 +18,9 @@ export class GroqProvider implements AIProvider {
       );
     }
 
-    const groq = new Groq({ apiKey: env.groqApiKey });
+    const timeoutMs = Number(process.env.GROQ_TIMEOUT_MS) || 30000;
+    // Disable SDK built-in retries because withRetry() manages bounded retries
+    const groq = new Groq({ apiKey: env.groqApiKey, timeout: timeoutMs, maxRetries: 0 });
     const model = options?.model ?? "openai/gpt-oss-20b";
 
     const groqMessages = messages.map((m) => ({
@@ -44,6 +47,11 @@ export class GroqProvider implements AIProvider {
       const text = choice?.message?.content ?? "";
       const finishReason = choice?.finish_reason || undefined;
 
+      if (!text.trim()) {
+        logger.warn({ model, finishReason }, "Groq returned an empty response");
+        throw new ApiError(502, "Groq returned an empty response");
+      }
+
       return {
         content: text,
         provider: this.name,
@@ -54,8 +62,14 @@ export class GroqProvider implements AIProvider {
         finishReason,
       };
     } catch (err: any) {
+      if (err instanceof ApiError) throw err;
       const statusCode = err?.status || err?.statusCode || 502;
-      throw new ApiError(statusCode, `Groq request failed: ${err?.message || "Unknown error"}`, err?.error || err);
+      logger.error({ model, statusCode, err: err?.message }, "Groq request failed");
+      throw new ApiError(
+        statusCode === 429 ? 429 : statusCode === 504 ? 504 : 502,
+        "Groq request failed",
+        { status: statusCode }
+      );
     }
   }
 }

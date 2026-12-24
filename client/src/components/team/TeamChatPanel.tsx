@@ -73,14 +73,16 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
     content: string,
     attachments: MessageAttachment[],
     askAi?: boolean
-  ) => {
+  ): Promise<boolean> => {
     try {
       setIsAutoScrollLocked(true);
       await sendMessage({ content, attachments, askAi });
       setTimeout(() => scrollToBottom("smooth"), 50);
+      return true;
     } catch (err: any) {
       console.error("Failed to send team message:", err);
       addNotification(err?.message || "Failed to send message. Please try again.", "error");
+      return false;
     }
   };
 
@@ -118,7 +120,7 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
               <h2 className="text-sm font-semibold text-ink-100">Team Chat</h2>
               <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                {onlineUserIds.length || 1} online
+                {isConnected ? onlineUserIds.length : 0} online
               </span>
             </div>
             <p className="text-xs text-ink-400">
@@ -142,16 +144,6 @@ export function TeamChatPanel({ workspaceId }: { workspaceId: string }) {
         <div className="flex items-center justify-center gap-2 bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-xs text-amber-300">
           <WifiOff className="h-3.5 w-3.5" />
           <span>Reconnecting to real-time chat server...</span>
-        </div>
-      )}
-
-      {/* AI Error Alert */}
-      {aiError && (
-        <div className="mx-6 mt-3 flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-300">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-            <span>{aiError}</span>
-          </div>
         </div>
       )}
 

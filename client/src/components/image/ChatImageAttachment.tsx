@@ -3,6 +3,7 @@ import { Download, Bookmark, Check, Maximize2, Loader2 } from "lucide-react";
 import { downloadImage } from "@/utils/downloadImage";
 import { useSaveImage } from "@/hooks/useSavedImages";
 import { useAuthStore } from "@/store/authStore";
+import { useUIStore } from "@/store/uiStore";
 import { ImageViewerModal } from "./ImageViewerModal";
 
 interface ChatImageAttachmentProps {
@@ -27,6 +28,7 @@ export function ChatImageAttachment({
   const [downloading, setDownloading] = useState(false);
 
   const user = useAuthStore((s) => s.user);
+  const addNotification = useUIStore((s) => s.addNotification);
   const saveMutation = useSaveImage();
 
   const effectivePrompt = prompt || alt || "Nexus Image";
@@ -45,8 +47,9 @@ export function ChatImageAttachment({
         size,
       });
       setIsSaved(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to save image from chat:", err);
+      addNotification(err?.message || "Failed to save image to Library", "error");
     }
   };
 

@@ -6,15 +6,19 @@ import { usePresence } from "@/hooks/usePresence";
 import { useWorkspaceMembers } from "@/hooks/useWorkspaces";
 import { Avatar } from "@/components/ui/Avatar";
 import { useAuthStore } from "@/store/authStore";
+import { useUIStore } from "@/store/uiStore";
 import { TeamMessageSender } from "@/types";
 
 interface TeamLoungeWidgetProps {
   workspaceId: string;
   onOpenHealth?: () => void;
+  healthScore?: number | null;
+  healthStatus?: string | null;
 }
 
-export function TeamLoungeWidget({ workspaceId, onOpenHealth }: TeamLoungeWidgetProps) {
+export function TeamLoungeWidget({ workspaceId, onOpenHealth, healthScore = null, healthStatus = null }: TeamLoungeWidgetProps) {
   const currentUser = useAuthStore((s) => s.user);
+  const addNotification = useUIStore((s) => s.addNotification);
   const { data: members = [] } = useWorkspaceMembers(workspaceId);
   const { onlineUserIds, isOnline } = usePresence(workspaceId);
   const { messages, sendMessage, isSending, notifyTyping, typingUsers } = useTeamChat(workspaceId);
@@ -35,8 +39,9 @@ export function TeamLoungeWidget({ workspaceId, onOpenHealth }: TeamLoungeWidget
     try {
       await sendMessage({ content: trimmed });
       setInputVal("");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to send team message", err);
+      addNotification(err?.message || "Failed to send message. Please try again.", "error");
     }
   };
 
@@ -66,7 +71,7 @@ export function TeamLoungeWidget({ workspaceId, onOpenHealth }: TeamLoungeWidget
           <span className="text-xs font-semibold text-white tracking-tight">Team Lounge</span>
           <span className="text-[10px] text-emerald-400 font-mono bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded-full flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            {onlineUserIds.length || 1} online
+            {onlineUserIds.length} online
           </span>
         </div>
 
@@ -78,7 +83,11 @@ export function TeamLoungeWidget({ workspaceId, onOpenHealth }: TeamLoungeWidget
               title="View Conversation Health & Token Economy"
             >
               <Activity className="h-2.5 w-2.5 text-cyan-400" />
-              <span>96% Optimal</span>
+              <span>
+                {typeof healthScore === "number" && Number.isFinite(healthScore)
+                  ? `${Math.round(healthScore)}% ${healthStatus || "Health"}`
+                  : "Health"}
+              </span>
             </button>
           )}
           <Link

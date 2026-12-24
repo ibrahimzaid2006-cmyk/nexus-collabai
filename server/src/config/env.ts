@@ -38,6 +38,14 @@ export const env = {
     apiSecret: process.env.CLOUDINARY_API_SECRET ?? "",
   },
 
+  cloudflare: {
+    accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
+    apiToken: process.env.CLOUDFLARE_API_TOKEN ?? "",
+    imageModel: process.env.CLOUDFLARE_IMAGE_MODEL ?? "@cf/black-forest-labs/flux-1-schnell",
+  },
+
+  dailyImageLimit: Number(process.env.DAILY_IMAGE_LIMIT ?? 5),
+
   clientUrl: process.env.CLIENT_URL ?? "http://localhost:5173",
 
   isProd: process.env.NODE_ENV === "production",

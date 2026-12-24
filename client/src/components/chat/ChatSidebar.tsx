@@ -41,7 +41,7 @@ export function ChatSidebar({
   basePath: string;
   onSwitchToWorkspaces?: () => void;
 }) {
-  const { sidebarOpen } = useUIStore();
+  const { sidebarOpen, addNotification } = useUIStore();
   const { chatId: activeChatId, branchId: activeBranchId } = useParams();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -65,6 +65,9 @@ export function ChatSidebar({
       {
         onSuccess: (newChat) => {
           navigate(`${basePath}/${newChat._id}`);
+        },
+        onError: (err: any) => {
+          addNotification(err?.message || "Failed to create chat", "error");
         },
       }
     );
@@ -260,6 +263,7 @@ function ChatListItem({
   const deleteChat = useDeleteChat(workspaceId);
   const deleteBranch = useDeleteBranch(chat._id);
   const navigate = useNavigate();
+  const addNotification = useUIStore((s) => s.addNotification);
 
   const branches = useMemo(() => {
     function flatten(nodes: BranchNode[] = [], depth = 0): { branch: Branch; depth: number }[] {
@@ -295,14 +299,32 @@ function ChatListItem({
 
   const handleConfirmRename = () => {
     const trimmed = renameTitle.trim();
-    if (trimmed && trimmed !== chat.title) {
-      updateChat.mutate({ chatId: chat._id, title: trimmed });
+    if (!trimmed) {
+      addNotification("Conversation title cannot be empty", "error");
+      return;
+    }
+    if (trimmed !== chat.title) {
+      updateChat.mutate(
+        { chatId: chat._id, title: trimmed },
+        {
+          onSuccess: () => setShowRenameModal(false),
+          onError: (err: any) =>
+            addNotification(err?.message || "Failed to rename conversation", "error"),
+        }
+      );
+      return;
     }
     setShowRenameModal(false);
   };
 
   const handleTogglePin = () => {
-    updateChat.mutate({ chatId: chat._id, isPinned: !chat.isPinned });
+    updateChat.mutate(
+      { chatId: chat._id, isPinned: !chat.isPinned },
+      {
+        onError: (err: any) =>
+          addNotification(err?.message || "Failed to update pin status", "error"),
+      }
+    );
   };
 
   const handleDelete = () => {
@@ -312,12 +334,16 @@ function ChatListItem({
   const handleConfirmDelete = () => {
     deleteChat.mutate(chat._id, {
       onSuccess: () => {
+        setShowDeleteConfirm(false);
         if (isChatActive) {
           navigate(basePath.replace(/\/chat$/, ""));
         }
       },
+      onError: (err: any) => {
+        setShowDeleteConfirm(false);
+        addNotification(err?.message || "Failed to delete conversation", "error");
+      },
     });
-    setShowDeleteConfirm(false);
   };
 
   const handleDeleteBranch = (branch: Branch, e: React.MouseEvent) => {
@@ -329,14 +355,20 @@ function ChatListItem({
   const handleConfirmDeleteBranch = () => {
     if (!branchToDelete) return;
     const branchId = branchToDelete._id;
+    const branchName = branchToDelete.name;
     deleteBranch.mutate(branchId, {
       onSuccess: () => {
+        setBranchToDelete(null);
+        addNotification(`Branch "${branchName}" deleted`, "info");
         if (activeBranchId === branchId) {
           navigate(`${basePath}/${chat._id}`);
         }
       },
+      onError: (err: any) => {
+        setBranchToDelete(null);
+        addNotification(err?.message || "Failed to delete branch", "error");
+      },
     });
-    setBranchToDelete(null);
   };
 
   return (
@@ -385,7 +417,7 @@ function ChatListItem({
           )}
 
           <span className="text-[10px] text-ink-500 group-hover:hidden">
-            {getRelativeTime(chat.createdAt || chat.updatedAt || new Date().toISOString())}
+            {getRelativeTime(chat.updatedAt || chat.createdAt || new Date().toISOString())}
           </span>
 
           <div className="hidden group-hover:flex" onClick={(e) => e.preventDefault()}>
@@ -436,6 +468,7 @@ function ChatListItem({
                 <Link
                   to={`${basePath}/${chat._id}/branch/${branch._id}`}
                   className="flex flex-1 items-center gap-1.5 overflow-hidden truncate transition"
+                  title={branch.description || branch.name}
                 >
                   <GitBranch className={`h-3 w-3 shrink-0 ${isBranchActive ? "text-cyan-400" : "text-ink-500"}`} />
                   <span className="truncate">{branch.name}</span>
@@ -498,8 +531,9 @@ function ChatListItem({
         open={showDeleteConfirm}
         title="Delete Conversation"
         message="Are you sure you want to permanently delete this conversation? All messages and branches in this chat will be lost."
-        confirmLabel="Delete"
+        confirmLabel={deleteChat.isPending ? "Deleting..." : "Delete"}
         danger
+        confirmDisabled={deleteChat.isPending}
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={handleConfirmDelete}
       />
@@ -509,8 +543,9 @@ function ChatListItem({
         open={Boolean(branchToDelete)}
         title="Delete Branch"
         message={`Are you sure you want to delete branch "${branchToDelete?.name}"? All descendant sub-branches and messages will be removed.`}
-        confirmLabel="Delete Branch"
+        confirmLabel={deleteBranch.isPending ? "Deleting..." : "Delete Branch"}
         danger
+        confirmDisabled={deleteBranch.isPending}
         onCancel={() => setBranchToDelete(null)}
         onConfirm={handleConfirmDeleteBranch}
       />

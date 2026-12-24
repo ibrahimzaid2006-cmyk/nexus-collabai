@@ -296,50 +296,73 @@ export class GeminiProvider implements AIProvider {
     const { contents, systemInstruction } =
       await toGeminiPayload(messages);
 
+    const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 30000;
     const started = Date.now();
 
     const makeRequest = async (payloadContents: GeminiContent[]) => {
-      return fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          contents: payloadContents,
-          systemInstruction,
-          generationConfig: {
-            temperature: options?.temperature ?? 0.7,
-            maxOutputTokens:
-              options?.maxOutputTokens ?? 2048,
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
           },
-        }),
-      });
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: payloadContents,
+            systemInstruction,
+            generationConfig: {
+              temperature: options?.temperature ?? 0.7,
+              maxOutputTokens:
+                options?.maxOutputTokens ?? 2048,
+            },
+          }),
+        });
+      } catch (fetchErr: any) {
+        if (fetchErr?.name === "AbortError") {
+          throw new ApiError(504, "Gemini request timed out");
+        }
+        throw fetchErr;
+      } finally {
+        clearTimeout(timer);
+      }
     };
 
     let activeContents = contents;
     let response = await makeRequest(activeContents);
 
     if (!response.ok && (response.status === 503 || response.status === 429)) {
+      let shouldRetry = true;
       let delayMs = 1500;
       if (response.status === 429) {
         try {
-          const clone = response.clone();
-          const errData = (await clone.json()) as any;
-          const retryInfo = errData?.error?.details?.find(
-            (d: any) => d?.["@type"]?.includes("RetryInfo")
-          );
-          if (retryInfo?.retryDelay) {
-            const parsedSeconds = parseFloat(retryInfo.retryDelay);
-            if (!isNaN(parsedSeconds) && parsedSeconds > 0 && parsedSeconds <= 12) {
-              delayMs = Math.ceil(parsedSeconds * 1000) + 500;
+          const errText = await response.clone().text();
+          // Fail fast on daily quota exhaustion instead of sleeping before fallback
+          if (/PerDay|GenerateRequestsPerDay/i.test(errText)) {
+            shouldRetry = false;
+          } else {
+            const errData = JSON.parse(errText) as any;
+            const retryInfo = errData?.error?.details?.find(
+              (d: any) => d?.["@type"]?.includes("RetryInfo")
+            );
+            if (retryInfo?.retryDelay) {
+              const parsedSeconds = parseFloat(retryInfo.retryDelay);
+              if (!isNaN(parsedSeconds) && parsedSeconds > 12) {
+                shouldRetry = false;
+              } else if (!isNaN(parsedSeconds) && parsedSeconds > 0) {
+                delayMs = Math.ceil(parsedSeconds * 1000) + 500;
+              }
             }
           }
         } catch {
-          // fallback to default delay
+          // fallback to default retry delay
         }
       }
-      await new Promise((r) => setTimeout(r, delayMs));
-      response = await makeRequest(activeContents);
+      if (shouldRetry) {
+        await new Promise((r) => setTimeout(r, delayMs));
+        response = await makeRequest(activeContents);
+      }
     }
 
     // Protection against poisoned conversation history:
@@ -400,10 +423,7 @@ export class GeminiProvider implements AIProvider {
       throw new ApiError(
         502,
         "Gemini request failed",
-        {
-          status: response.status,
-          body: errBody,
-        }
+        { status: response.status }
       );
     }
 
@@ -428,6 +448,10 @@ export class GeminiProvider implements AIProvider {
         .join("") ?? "";
 
     const finishReason = data.candidates?.[0]?.finishReason;
+    if (!text.trim()) {
+      logger.warn({ model, finishReason }, "Gemini returned an empty response");
+      throw new ApiError(502, "Gemini returned an empty response");
+    }
     if (finishReason === "MAX_TOKENS") {
       logger.warn(
         { model, outputTokens: data.usageMetadata?.candidatesTokenCount },

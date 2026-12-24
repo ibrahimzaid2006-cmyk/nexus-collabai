@@ -42,6 +42,7 @@ import { Modal } from "@/components/ui/Modal";
 import { api } from "@/services/api";
 import { GeneratedImageActions } from "@/components/image/GeneratedImageActions";
 import { Avatar } from "@/components/ui/Avatar";
+import { useUIStore } from "@/store/uiStore";
 
 function getRelativeTime(dateString?: string) {
   if (!dateString) return "Recently";
@@ -129,8 +130,12 @@ export function DashboardPage() {
       setShowCreateWs(false);
       setWsName("");
       navigate(`/workspace/${ws._id}`);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to create workspace", err);
+      useUIStore.getState().addNotification(
+        err?.response?.data?.message || err?.message || "Failed to create workspace",
+        "error"
+      );
     }
   };
 
@@ -199,7 +204,7 @@ export function DashboardPage() {
   };
 
   const handleRunCode = async () => {
-    if (!codeSnippet.trim()) return;
+    if (!codeSnippet.trim() || codeRunning) return;
     setCodeRunning(true);
     try {
       const { data } = await api.post<{ output: string; error?: string; executionTimeMs: number }>(
@@ -209,9 +214,13 @@ export function DashboardPage() {
           code: codeSnippet,
         }
       );
-      setCodeOutput(data.output || data.error || "(No output returned)");
+      if (data.error) {
+        setCodeOutput(data.output ? `${data.output}\n\n[Error]\n${data.error}` : data.error);
+      } else {
+        setCodeOutput(data.output || "(No output returned)");
+      }
     } catch (err: any) {
-      setCodeOutput(err.response?.data?.error || err.response?.data?.message || "Execution failed");
+      setCodeOutput(err?.message || "Execution failed");
     } finally {
       setCodeRunning(false);
     }
@@ -249,7 +258,7 @@ export function DashboardPage() {
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Welcome back,{" "}
               <span className="bg-gradient-to-r from-cyan-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-                {user?.name?.split(" ")[0] || "Mohammed"}
+                {user?.name?.split(" ")[0] || "User"}
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-ink-300 mt-1 max-w-xl leading-relaxed">
@@ -1074,7 +1083,7 @@ export function DashboardPage() {
           />
 
           <div className="flex justify-between items-center">
-            <span className="text-[11px] text-ink-500">Executes inside isolated sandbox with 5s timeout</span>
+            <span className="text-[11px] text-ink-500">Runs in a subprocess with a 3s timeout</span>
             <button
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all disabled:opacity-50"
               onClick={handleRunCode}

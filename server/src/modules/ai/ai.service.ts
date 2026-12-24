@@ -51,6 +51,17 @@ export async function generateChatReply({
 
   const primaryProviderName = isGroqModel(model) ? "groq" : "gemini";
   const primaryModel = model || (primaryProviderName === "groq" ? "openai/gpt-oss-20b" : "gemini-3.6-flash");
+  const currentTurnHasImages = Boolean(
+    (userMessage.imageUrls && userMessage.imageUrls.length > 0) ||
+      userMessage.attachments?.some((a) => a.mimeType?.startsWith("image/"))
+  );
+
+  // Never silently discard image attachments when a text-only model is explicitly selected
+  if (primaryProviderName === "groq" && currentTurnHasImages) {
+    throw ApiError.badRequest(
+      "Selected model (GPT OSS 20B) does not support image attachments. Please switch to Gemini 3.6 Flash."
+    );
+  }
 
   // Check whether request safe limit is respected
   if (estimatedTokens > limits.safeRequestLimit) {
@@ -81,7 +92,19 @@ export async function generateChatReply({
       "Primary AI provider call failed"
     );
 
-    // 3. Fallback Handling
+    // 3. Fallback Handling — do not fall back on permanent client/auth/payload errors
+    const primaryStatus = primaryErr?.statusCode || primaryErr?.status;
+    const isPermanentError =
+      primaryStatus === 400 ||
+      primaryStatus === 401 ||
+      primaryStatus === 403 ||
+      primaryStatus === 404 ||
+      primaryStatus === 413;
+
+    if (isPermanentError) {
+      throw primaryErr;
+    }
+
     // Case A: Groq failed -> fallback to Gemini 3.6 Flash (large context & generous limits)
     if (primaryProviderName === "groq" && enableFallback && env.geminiApiKey) {
       logger.info(
@@ -110,8 +133,16 @@ export async function generateChatReply({
       }
     }
 
-    // Case B: Gemini failed -> fallback to Groq (if context size is within Groq limits)
+    // Case B: Gemini failed -> fallback to Groq (only for text-only turns within Groq limits)
     if (primaryProviderName === "gemini" && enableFallback && env.groqApiKey) {
+      if (currentTurnHasImages) {
+        logger.warn(
+          { primaryModel },
+          "Skipping Groq fallback because the current message contains image attachments unsupported by Groq"
+        );
+        throw primaryErr;
+      }
+
       const groqLimits = getModelLimits("openai/gpt-oss-20b");
 
       // Verify that context does not exceed Groq's safe budget before attempting fallback

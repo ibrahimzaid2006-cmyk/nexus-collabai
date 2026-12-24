@@ -2,26 +2,31 @@ import { Request, Response } from "express";
 import { z } from "zod";
 import vm from "vm";
 import { spawn } from "child_process";
+import ts from "typescript";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { ApiError } from "../../utils/ApiError";
 import { assertChatOwnership } from "../../middleware/workspaceAccess";
 import { generateChatReply, isGroqModel } from "./ai.service";
+import { estimateMessageTokens, getModelLimits } from "./context/tokenBudget";
+import { generateImage } from "./image.service";
 import { getProvider } from "./providers/ProviderFactory";
 import { ChatMessage } from "./providers/AIProvider";
 import { env } from "../../config/env";
 
 export const aiChatSchema = z.object({
   body: z.object({
-    chatId: z.string().min(1),
+    chatId: z.string().trim().min(1),
     branchId: z.string().nullable().optional(),
-    content: z.string().min(1).max(8000),
+    content: z.string().trim().min(1).max(8000),
     imageUrls: z.array(z.string().url()).optional(),
+    model: z.string().trim().min(1).max(60).optional(),
   }),
 });
 
 export const guestChatSchema = z.object({
   body: z.object({
-    message: z.string().min(1).max(8000),
+    message: z.string().trim().min(1, "Message cannot be empty").max(8000),
+    model: z.string().trim().min(1).max(60).optional(),
     history: z
       .array(
         z.object({
@@ -35,20 +40,20 @@ export const guestChatSchema = z.object({
 
 export const generateImageSchema = z.object({
   body: z.object({
-    prompt: z.string().min(1).max(1000),
+    prompt: z.string().trim().min(1, "Prompt cannot be empty").max(1000),
   }),
 });
 
 export const webSearchSchema = z.object({
   body: z.object({
-    query: z.string().min(1).max(500),
+    query: z.string().trim().min(1, "Search query cannot be empty").max(500),
   }),
 });
 
 export const runCodeSchema = z.object({
   body: z.object({
     language: z.enum(["javascript", "typescript", "python"]),
-    code: z.string().min(1).max(10000),
+    code: z.string().trim().min(1, "Code cannot be empty").max(10000),
   }),
 });
 
@@ -83,6 +88,13 @@ export const guestChatHandler = asyncHandler(async (req: Request, res: Response)
     model?: string;
   };
 
+  // Defensively strip a trailing history entry that duplicates the current prompt
+  const cleanedHistory = [...history];
+  const lastHistory = cleanedHistory[cleanedHistory.length - 1];
+  if (lastHistory && lastHistory.role === "user" && lastHistory.content.trim() === message.trim()) {
+    cleanedHistory.pop();
+  }
+
   const context: ChatMessage[] = [
     {
       role: "system",
@@ -90,51 +102,59 @@ export const guestChatHandler = asyncHandler(async (req: Request, res: Response)
         "You are Nexus CollabAI, an intelligent AI assistant in an outer-space themed platform. " +
         "You are chatting with a guest user. Be helpful, concise, friendly, and format code in fenced code blocks.",
     },
-    ...history.map((h) => ({ role: h.role, content: h.content })),
+    ...cleanedHistory.map((h) => ({ role: h.role, content: h.content })),
     { role: "user", content: message },
   ];
 
-  const providerName = isGroqModel(model) ? "groq" : "gemini";
-  const provider = getProvider(providerName);
-  const result = await provider.generateResponse(context, { model });
-  res.json({ reply: result.content, model: result.model, latencyMs: result.latencyMs });
+  const primaryName = isGroqModel(model) ? "groq" : "gemini";
+  const primaryModel = model || (primaryName === "groq" ? "openai/gpt-oss-20b" : env.geminiModel);
+  const enableFallback = process.env.ENABLE_AI_FALLBACK !== "false";
+
+  try {
+    const provider = getProvider(primaryName);
+    const result = await provider.generateResponse(context, { model: primaryModel });
+    res.json({ reply: result.content, model: result.model, provider: result.provider, latencyMs: result.latencyMs });
+  } catch (primaryErr: any) {
+    const status = primaryErr?.statusCode || primaryErr?.status;
+    const isPermanent = status === 400 || status === 401 || status === 403 || status === 404 || status === 413;
+
+    if (!isPermanent && enableFallback && primaryName === "gemini" && env.groqApiKey) {
+      const groqLimits = getModelLimits("openai/gpt-oss-20b");
+      const estimatedTokens = context.reduce((sum, m) => sum + estimateMessageTokens(m), 0);
+      if (estimatedTokens <= groqLimits.safeRequestLimit) {
+        try {
+          const fallback = getProvider("groq");
+          const result = await fallback.generateResponse(context, {
+            model: "openai/gpt-oss-20b",
+            maxOutputTokens: groqLimits.maxOutputTokens,
+          });
+          res.json({
+            reply: result.content,
+            model: result.model,
+            provider: result.provider,
+            latencyMs: result.latencyMs,
+            isFallback: true,
+          });
+          return;
+        } catch {
+          // Fall through to clean error response
+        }
+      }
+    }
+
+    throw new ApiError(502, "AI service is temporarily unavailable. Please try again shortly.");
+  }
 });
 
 /** Image generation handler */
 export const generateImageHandler = asyncHandler(async (req: Request, res: Response) => {
   const { prompt } = req.body as { prompt: string };
-  let imageUrl = "";
-
-  if (env.geminiApiKey) {
-    try {
-      const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${env.geminiApiKey}`;
-      const response = await fetch(imagenUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          instances: [{ prompt }],
-          parameters: { sampleCount: 1, aspectRatio: "1:1" },
-        }),
-      });
-
-      if (response.ok) {
-        const data = (await response.json()) as any;
-        const b64 = data.predictions?.[0]?.bytesBase64Encoded;
-        if (b64) {
-          imageUrl = `data:image/jpeg;base64,${b64}`;
-        }
-      }
-    } catch {
-      // Fall through to fallback
-    }
-  }
-
-  // Fallback to high-quality image generation service
-  if (!imageUrl) {
-    imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true`;
-  }
-
-  res.json({ imageUrl, prompt });
+  const result = await generateImage(prompt);
+  res.json({
+    imageUrl: result.imageUrl,
+    prompt: result.prompt,
+    provider: result.provider,
+  });
 });
 
 /** Web search handler */
@@ -205,7 +225,9 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
           res.json({
             result: text,
             query,
-            sources: sources.length > 0 ? Array.from(new Set(sources)) : ["google.com", "live-web"],
+            grounded: true,
+            provider: "gemini-google-search",
+            sources: Array.from(new Set(sources)),
           });
           return;
         }
@@ -215,7 +237,7 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
     }
   }
 
-  // 2. If Gemini search fails or is rate-limited, fall back to Groq with strict present-day anchor
+  // 2. If Gemini search fails or is rate-limited, fall back to Groq (model-only, NOT live web search)
   if (env.groqApiKey) {
     try {
       const groqProvider = getProvider("groq");
@@ -234,7 +256,9 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
         res.json({
           result: aiRes.content.trim(),
           query,
-          sources: ["live-web", "verified-contemporary-sources"],
+          grounded: false,
+          provider: "groq-model-fallback",
+          sources: [],
         });
         return;
       }
@@ -243,7 +267,7 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
     }
   }
 
-  // 3. Fallback to standard Gemini generation with temporal anchor
+  // 3. Fallback to standard Gemini generation (model-only, NOT live web search)
   if (env.geminiApiKey) {
     const model = env.geminiModel;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.geminiApiKey}`;
@@ -272,7 +296,13 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
         const text =
           fbData.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
         if (text) {
-          res.json({ result: text, query, sources: ["web-sources"] });
+          res.json({
+            result: text,
+            query,
+            grounded: false,
+            provider: "gemini-model-fallback",
+            sources: [],
+          });
           return;
         }
       }
@@ -284,6 +314,8 @@ export const webSearchHandler = asyncHandler(async (req: Request, res: Response)
   res.json({
     result: `Unable to retrieve live search results for "${query}". Please check your internet connection and API quotas.`,
     query,
+    grounded: false,
+    provider: "none",
     sources: [],
   });
 });
@@ -348,9 +380,33 @@ export const runCodeHandler = asyncHandler(async (req: Request, res: Response) =
     SYSTEMROOT: process.env.SYSTEMROOT || "",
     TEMP: process.env.TEMP || "",
     TMP: process.env.TMP || "",
+    PYTHONIOENCODING: "utf-8",
+    PYTHONUTF8: "1",
   };
 
   if (language === "javascript" || language === "typescript") {
+    let executableCode = code;
+    if (language === "typescript") {
+      const transpiled = ts.transpileModule(code, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2020,
+          strict: false,
+        },
+        reportDiagnostics: true,
+      });
+      const syntaxError = transpiled.diagnostics?.find((d) => d.category === ts.DiagnosticCategory.Error);
+      if (syntaxError) {
+        const msg = ts.flattenDiagnosticMessageText(syntaxError.messageText, "\n");
+        return res.json({
+          output: "",
+          error: `TypeScript Error: ${msg}`,
+          executionTimeMs: Date.now() - startTime,
+        });
+      }
+      executableCode = transpiled.outputText;
+    }
+
     const runnerScript = `
       const fs = require('fs');
       const inputCode = fs.readFileSync(0, 'utf-8');
@@ -405,9 +461,15 @@ export const runCodeHandler = asyncHandler(async (req: Request, res: Response) =
       });
 
       let stdout = "";
+      let stderr = "";
       child.stdout.on("data", (d) => {
         if (stdout.length < MAX_OUTPUT_CHARS) {
           stdout += d.toString();
+        }
+      });
+      child.stderr.on("data", (d) => {
+        if (stderr.length < MAX_OUTPUT_CHARS) {
+          stderr += d.toString();
         }
       });
 
@@ -439,14 +501,14 @@ export const runCodeHandler = asyncHandler(async (req: Request, res: Response) =
           });
         } catch {
           res.json({
-            output: stdout.slice(0, MAX_OUTPUT_CHARS) || (exitCode === 0 ? "Code executed successfully." : `Process exited with code ${exitCode}`),
-            error: exitCode !== 0 ? `Process exited with code ${exitCode}` : undefined,
+            output: stdout.slice(0, MAX_OUTPUT_CHARS) || (exitCode === 0 ? "Code executed successfully." : ""),
+            error: exitCode !== 0 ? (stderr.trim() || `Process exited with code ${exitCode}`) : undefined,
             executionTimeMs: Date.now() - startTime,
           });
         }
       });
 
-      child.stdin.write(code);
+      child.stdin.write(executableCode);
       child.stdin.end();
     } catch (procErr: any) {
       if (!res.headersSent) {
@@ -504,8 +566,8 @@ export const runCodeHandler = asyncHandler(async (req: Request, res: Response) =
         }
 
         res.json({
-          output: stdout || stderr || (exitCode === 0 ? "Code executed successfully (no output)." : `Process exited with code ${exitCode}`),
-          error: exitCode !== 0 && !stdout ? stderr || `Process exited with code ${exitCode}` : undefined,
+          output: stdout || (exitCode === 0 ? "Code executed successfully (no output)." : ""),
+          error: exitCode !== 0 ? (stderr.trim() || `Process exited with code ${exitCode}`) : undefined,
           executionTimeMs: Date.now() - startTime,
         });
       });

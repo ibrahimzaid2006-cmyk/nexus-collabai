@@ -11,6 +11,9 @@ export async function assertWorkspaceAccess(
   userId: string,
   minRole: WorkspaceRole = "member"
 ) {
+  if (!workspaceId || !Types.ObjectId.isValid(String(workspaceId))) {
+    throw ApiError.badRequest("Invalid workspace ID");
+  }
   const membership = await WorkspaceMember.findOne({ workspaceId, userId });
   if (!membership) {
     throw ApiError.forbidden("You are not a member of this workspace");
@@ -24,6 +27,9 @@ export async function assertWorkspaceAccess(
 /** Resolves a chat's workspace and checks the caller is a member of it,
  * so every chat/message/branch endpoint gets the same authorization path. */
 export async function assertChatAccess(chatId: string | Types.ObjectId, userId: string, minRole: WorkspaceRole = "member") {
+  if (!chatId || !Types.ObjectId.isValid(String(chatId))) {
+    throw ApiError.badRequest("Invalid chat ID");
+  }
   const chat = await Chat.findById(chatId);
   if (!chat) throw ApiError.notFound("Chat not found");
   const membership = await assertWorkspaceAccess(chat.workspaceId, userId, minRole);
@@ -31,6 +37,9 @@ export async function assertChatAccess(chatId: string | Types.ObjectId, userId: 
 }
 
 export async function assertChatOwnership(chatId: string | Types.ObjectId, userId: string) {
+  if (!chatId || !Types.ObjectId.isValid(String(chatId))) {
+    throw ApiError.badRequest("Invalid chat ID");
+  }
   const chat = await Chat.findById(chatId);
   if (!chat) throw ApiError.notFound("Chat not found");
   const membership = await assertWorkspaceAccess(chat.workspaceId, userId);

@@ -1,4 +1,5 @@
 import { getProvider } from "../ai/providers/ProviderFactory";
+import { isGroqModel } from "../ai/context/tokenBudget";
 import { logger } from "../../config/logger";
 import { ApiError } from "../../utils/ApiError";
 import { env } from "../../config/env";
@@ -102,7 +103,16 @@ export async function enhancePrompt(
   for (const providerName of providerCandidates) {
     try {
       const provider = getProvider(providerName);
-      const model = options?.model;
+      // Pass only a model identifier compatible with the active candidate provider
+      const model =
+        providerName === "groq"
+          ? isGroqModel(options?.model)
+            ? options?.model
+            : "openai/gpt-oss-20b"
+          : options?.model?.startsWith("gemini-")
+            ? options.model
+            : undefined;
+      const maxOutputTokens = providerName === "groq" ? Math.min(MAX_OUTPUT_TOKENS, 2048) : MAX_OUTPUT_TOKENS;
 
       let accumulatedContent = "";
       let attempts = 0;
@@ -131,7 +141,7 @@ export async function enhancePrompt(
         const response = await provider.generateResponse(messages, {
           model,
           temperature: 0.6,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          maxOutputTokens,
         });
 
         const newChunk = response.content?.trim();
@@ -178,6 +188,10 @@ export async function enhancePrompt(
       }
     } catch (err: any) {
       lastError = err;
+      const status = err?.statusCode || err?.status;
+      if (status === 400 || status === 401 || status === 403 || status === 404 || status === 413) {
+        throw err;
+      }
       logger.warn(
         { provider: providerName, err: err?.message },
         "Prompt enhancer attempt failed with provider, attempting fallback if available"

@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { Invitation, User, Workspace, WorkspaceMember } from "../../models";
 import { ApiError } from "../../utils/ApiError";
 import { generateInviteToken, hashToken } from "../../utils/token";
@@ -98,7 +99,7 @@ export async function getInvitationByToken(rawToken: string, currentUserId?: str
     const user = await User.findById(currentUserId).lean();
     if (user) {
       currentUserEmail = user.email;
-      isIntendedRecipient = user.email.toLowerCase() === invitation.email.toLowerCase();
+      isIntendedRecipient = user.email.toLowerCase().trim() === invitation.email.toLowerCase().trim();
 
       const membership = await WorkspaceMember.findOne({
         workspaceId: workspace._id,
@@ -174,7 +175,7 @@ export async function acceptInvitation(rawToken: string, userId: string) {
   }
 
   // 1. Strict recipient verification: Only the invited email can accept
-  if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+  if (user.email.toLowerCase().trim() !== invitation.email.toLowerCase().trim()) {
     throw ApiError.forbidden(
       `This invitation was created for ${invitation.email}, but you are signed in as ${user.email}. Please switch to the invited account.`
     );
@@ -237,8 +238,14 @@ export async function revokeInvitation(
   invitationId: string,
   _requesterUserId: string
 ) {
+  if (!Types.ObjectId.isValid(invitationId)) {
+    throw ApiError.badRequest("Invalid invitation ID");
+  }
   const invitation = await Invitation.findOne({ _id: invitationId, workspaceId });
   if (!invitation) throw ApiError.notFound("Invitation not found");
+  if (invitation.status !== "pending") {
+    throw ApiError.badRequest("Only pending invitations can be revoked");
+  }
 
   invitation.status = "revoked";
   invitation.revokedAt = new Date();

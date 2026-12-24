@@ -62,7 +62,7 @@ export function SettingsPage() {
       addNotification("Profile updated successfully", "success");
     },
     onError: (err: any) => {
-      addNotification(err?.response?.data?.message || err?.message || "Failed to update profile", "error");
+      addNotification(err?.message || "Failed to update profile", "error");
     },
   });
 
@@ -86,7 +86,7 @@ export function SettingsPage() {
       addNotification("Preferences saved successfully", "success");
     },
     onError: (err: any) => {
-      addNotification(err?.response?.data?.message || err?.message || "Failed to save preferences", "error");
+      addNotification(err?.message || "Failed to save preferences", "error");
     },
   });
 
@@ -294,11 +294,11 @@ export function SettingsPage() {
                         )}
                       </div>
                       <p className="text-xs text-ink-300 leading-relaxed mb-4">
-                        Fast, intelligent multimodal reasoning with 128k context window.
+                        Fast, intelligent multimodal reasoning with 1M context window.
                       </p>
                       <div className="flex justify-end">
                         <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                          <span>⚡ 180ms</span>
+                          <span>Primary</span>
                         </span>
                       </div>
                     </div>
@@ -330,16 +330,19 @@ export function SettingsPage() {
                       </p>
                       <div className="flex justify-end">
                         <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                          <span>⚡ 115ms</span>
+                          <span>Fast Fallback</span>
                         </span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Tool Toggles matching Reference 3 */}
+                {/* Tool Toggles */}
                 <div className="space-y-3 pt-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400">Tool Toggles</h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-400">Tool Toggles</h3>
+                    <span className="text-[10px] text-ink-500">Preview only (not persisted)</span>
+                  </div>
                   <div className="rounded-2xl border border-white/[0.08] bg-[#0c1017]/90 p-5 space-y-4 shadow-xl backdrop-blur-xl">
                     <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.04]">
                       <div>
@@ -485,11 +488,11 @@ export function SettingsPage() {
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-xs font-semibold text-white">Temporary Code Execution Sandbox</h3>
-                    <p className="text-[11px] text-ink-400 mt-0.5">Isolated ephemeral worker for running Python and JavaScript snippets.</p>
+                    <h3 className="text-xs font-semibold text-white">Code Execution Runner</h3>
+                    <p className="text-[11px] text-ink-400 mt-0.5">Runs Python, TypeScript, and JavaScript in a subprocess with a 3s timeout and stripped environment.</p>
                   </div>
                   <span className="text-[10px] font-semibold text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">
-                    Sandboxed
+                    Subprocess
                   </span>
                 </div>
               </div>
@@ -513,7 +516,7 @@ export function SettingsPage() {
                     </div>
                     <div>
                       <h4 className="text-xs font-semibold text-white">Google Gemini 3.6 Flash</h4>
-                      <p className="text-[11px] text-ink-400">Primary multimodal model for chat, reasoning, and image generation.</p>
+                      <p className="text-[11px] text-ink-400">Primary multimodal model for chat, reasoning, and web grounding (image generation uses Cloudflare FLUX.1-schnell).</p>
                     </div>
                   </div>
                   <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
@@ -552,21 +555,23 @@ export function SettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
-                      Current Plan
+                      Provider Quotas
                     </span>
-                    <h3 className="text-base font-bold text-white mt-2">Nexus Pro Team</h3>
-                    <p className="text-xs text-ink-400 mt-0.5">Unlimited conversation branching, real-time presence & high-speed AI models.</p>
+                    <h3 className="text-base font-bold text-white mt-2">API-Key Managed Access</h3>
+                    <p className="text-xs text-ink-400 mt-0.5">
+                      Usage limits and quotas are enforced directly by your configured AI providers (Gemini &amp; Groq). Live billing metering is not enabled in this deployment.
+                    </p>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl border border-white/[0.06] bg-[#080b11]/80 space-y-2">
+                <div className="p-4 rounded-xl border border-white/[0.06] bg-[#080b11]/80 space-y-1.5">
                   <div className="flex justify-between text-xs font-medium">
                     <span className="text-ink-400">Monthly AI Compute Quota</span>
-                    <span className="text-white">82% available</span>
+                    <span className="text-ink-300">Managed by provider</span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-cyan-400 to-indigo-500 rounded-full w-[18%]" />
-                  </div>
+                  <p className="text-[11px] text-ink-500">
+                    Check your Gemini AI Studio or Groq Console dashboard for exact remaining request and token quotas.
+                  </p>
                 </div>
               </div>
             </div>

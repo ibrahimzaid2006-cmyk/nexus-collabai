@@ -5,9 +5,9 @@ import { enhancePrompt } from "./prompt.service";
 
 export const enhancePromptSchema = z.object({
   body: z.object({
-    prompt: z.string().min(1).max(25000),
-    model: z.string().optional(),
-    provider: z.string().optional(),
+    prompt: z.string().trim().min(1, "Prompt cannot be empty").max(25000),
+    model: z.string().trim().min(1).max(60).optional(),
+    provider: z.enum(["gemini", "groq"]).optional(),
   }),
 });
 

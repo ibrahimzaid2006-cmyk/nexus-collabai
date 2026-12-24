@@ -127,6 +127,7 @@ export function TopBar() {
 
   // Controlled TopBar search state
   const [searchQuery, setSearchQuery] = useState("");
+  const [pendingSearch, setPendingSearch] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Keep search input in sync if currently on search page
@@ -135,6 +136,23 @@ export function TopBar() {
       setSearchQuery(searchParams.get("q") || "");
     }
   }, [subpath, searchParams]);
+
+  // Complete a queued search submission once workspaces finish loading
+  useEffect(() => {
+    if (pendingSearch === null || isWorkspacesLoading) return;
+    let targetWsId = activeWorkspaceId;
+    if (!targetWsId) {
+      const validWs = workspaces?.find((w) => w.type === "personal") || workspaces?.[0];
+      if (validWs) targetWsId = validWs._id;
+    }
+    const q = pendingSearch;
+    setPendingSearch(null);
+    if (!targetWsId) {
+      navigate("/dashboard");
+      return;
+    }
+    navigate(q ? `/workspace/${targetWsId}/search?q=${encodeURIComponent(q)}` : `/workspace/${targetWsId}/search`);
+  }, [pendingSearch, isWorkspacesLoading, activeWorkspaceId, workspaces, navigate]);
 
   // Ctrl+K keyboard shortcut listener
   useEffect(() => {
@@ -162,6 +180,10 @@ export function TopBar() {
     }
 
     if (!targetWsId) {
+      if (isWorkspacesLoading) {
+        setPendingSearch(trimmed);
+        return;
+      }
       navigate("/dashboard");
       return;
     }
@@ -387,7 +409,7 @@ export function TopBar() {
             {/* Profile Avatar */}
             <Link to="/settings" className="flex items-center pl-1 group cursor-pointer" title={user?.name || "Account Settings"}>
               <Avatar
-                name={user?.name ?? "M"}
+                name={user?.name ?? "User"}
                 src={user?.profileImage}
                 size={30}
                 className="ring-2 ring-indigo-500/30 group-hover:ring-indigo-500 transition-all shadow-[0_0_8px_rgba(99,102,241,0.2)]"
@@ -517,7 +539,7 @@ export function TopBar() {
                 title={user?.name || "Account Settings"}
               >
                 <Avatar
-                  name={user?.name ?? "M"}
+                  name={user?.name ?? "User"}
                   src={user?.profileImage}
                   size={30}
                   className="ring-2 ring-indigo-500/30 group-hover:ring-indigo-500 transition-all shadow-[0_0_8px_rgba(99,102,241,0.2)]"

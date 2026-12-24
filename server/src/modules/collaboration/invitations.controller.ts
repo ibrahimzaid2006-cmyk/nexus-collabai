@@ -92,5 +92,7 @@ export const acceptInvitationHandler = asyncHandler(async (req: Request, res: Re
 });
 
 export const declineInvitationHandler = asyncHandler(async (_req: Request, res: Response) => {
-  res.json({ message: "Invitation declined" });
+  res.status(501).json({
+    message: "Declining invitations is not currently supported",
+  });
 });
